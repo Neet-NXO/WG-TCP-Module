@@ -695,12 +695,12 @@ out:
 
 /* ---- segment input ----------------------------------------------------------------------------- */
 
-static void wgt_rx_tn(struct wgt_rx *rx, const struct wgt_hdr *h, u32 plen)
+static void wgt_rx_tn(struct wgt_rx *rx, const struct wgt_hdr *h, u32 wire)
 {
 	u32 tn = expand24(rx->tn_max, get24(h->tn)), now = now_us();
 
 	rx->pkts++;
-	rx->bytes += plen;
+	rx->bytes += wire;
 	if (seq_lt(rx->tn_max, tn)) {
 		rx->tn_max = tn;
 		rx->t_tn_max = now;
@@ -749,7 +749,7 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 		u32 rtt = wgt_rtt_dec(h.c[1]);
 		u16 prev = get_unaligned_be16(&h.c[2]);
 
-		wgt_rx_tn(rx, &h, plen);
+		wgt_rx_tn(rx, &h, wgt_wire_len(f, plen));
 		if (rtt)
 			rx->rtt = rtt;
 		dn = expand24(rx->high, get24(h.dn));
@@ -770,7 +770,7 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 			verdict = WGT_V_HELD;
 		}
 	} else if (h.kt == WGT_K_PARITY) {
-		wgt_rx_tn(rx, &h, plen);
+		wgt_rx_tn(rx, &h, wgt_wire_len(f, plen));
 		f->st.rx_parity++;
 		wgt_grp_parity(f, &h, expand24(rx->high, get24(h.dn)), skb, off);
 	} else {

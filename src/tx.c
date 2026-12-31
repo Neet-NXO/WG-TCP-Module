@@ -267,13 +267,13 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 {
 	struct wgt_tx *tx = &f->tx;
 	struct wgt_tnrec *r = &tx->rec[tx->tn & (tx->cap - 1)];
-	u32 now = now_us();
+	u32 now = now_us(), wire = wgt_wire_len(f, plen);
 
 	if (now - tx->t_last > 10 * USEC_PER_SEC && tx->t_last)
 		wgt_cc_idle(&tx->cc);
 	put24(h->tn, tx->tn);
 	tx->tn++;
-	tx->sent += plen;
+	tx->sent += wire;
 	r->t_tx = now;
 	r->delivered = tx->cc.delivered;
 	r->dtime = tx->cc.dtime;
@@ -290,7 +290,7 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 
 		/* an idle link earns at most a millisecond of burst */
 		tx->pace_ns = max(tx->pace_ns, t - NSEC_PER_MSEC) +
-			      div64_u64((u64)wgt_rate_pkt(f, plen) * NSEC_PER_SEC, tx->cc.rate);
+			      div64_u64((u64)wire * NSEC_PER_SEC, tx->cc.rate);
 	}
 }
 

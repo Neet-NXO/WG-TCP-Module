@@ -72,7 +72,7 @@ struct wgt_coded {
 struct wgt_ack {
 	__be32 tn_max;		/* highest tn seen */
 	__be32 pkts;		/* cumulative packets received (tn space) */
-	__be32 bytes;		/* cumulative payload bytes received */
+	__be32 bytes;		/* cumulative bytes received, see wgt_wire_len() */
 	__be32 rx_us;		/* receiver clock when tn_max arrived */
 	__be32 delay_us;	/* time from then to this ack */
 	__be32 dn_next;		/* everything before was received or given up */
@@ -472,7 +472,8 @@ void wgt_learn_okfn(const struct sk_buff *skb, const struct nf_hook_state *state
 int wgt_proc_init(struct net *net);
 void wgt_proc_exit(struct net *net);
 
-static inline u32 wgt_rate_pkt(const struct wgt_flow *f, u32 plen)
+/* What a segment occupies on an Ethernet; rates and windows count in this unit. */
+static inline u32 wgt_wire_len(const struct wgt_flow *f, u32 plen)
 {
 	return plen + 20 + 14 + (f->key.family == NFPROTO_IPV6 ? 40 : 20);
 }
