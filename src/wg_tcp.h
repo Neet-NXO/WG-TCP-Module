@@ -234,7 +234,7 @@ struct wgt_cc {
 	u32 link_loss;				/* without a queue around */
 	u32 l_tn, l_pkts, l_at;
 	u64 l_owd;				/* sum of samples in this window */
-	u32 l_n;
+	u32 l_n, l_low;
 	bool l_probe;
 	bool smooth;				/* bursts get lost */
 };

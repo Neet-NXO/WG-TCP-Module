@@ -7,9 +7,10 @@ mount -t sysfs sys /sys
 mount -t tmpfs tmpfs /run
 mount -t debugfs none /sys/kernel/debug 2>/dev/null
 for a in $(cat /proc/cmdline); do
-	case $a in wgt_case=*) CASE=${a#wgt_case=} ;; wgt_dir=*) DIR=${a#wgt_dir=} ;; esac
+	case $a in wgt_case=*) CASE=${a#wgt_case=} ;; wgt_dir=*) DIR=${a#wgt_dir=} ;;
+	wgt_script=*) SCRIPT=${a#wgt_script=} ;; esac
 done
-python3 "$DIR/guest.py" "$CASE" >"${CASE%.json}.log" 2>&1
+python3 "${SCRIPT:-$DIR/guest.py}" "$CASE" >"${CASE%.json}.log" 2>&1
 echo $? >"${CASE%.json}.rc"
 dmesg >"${CASE%.json}.dmesg"
 sync

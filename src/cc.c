@@ -117,8 +117,9 @@ static void wgt_cc_owd(struct wgt_cc *cc, u32 owd, u32 inflight, u32 now)
 	wgt_min_add(&cc->owd_min, owd, now);
 	if (!cc->r_samples++ || seq_lt(owd, cc->r_owd))
 		cc->r_owd = owd;
+	if (!cc->l_n++ || wgt_cc_qdelay(cc) < cc->l_low)
+		cc->l_low = wgt_cc_qdelay(cc);
 	cc->l_owd += wgt_cc_qdelay(cc);
-	cc->l_n++;
 	if (wgt_cc_qdelay(cc) < cc->min_rtt / 16 + 1000)
 		cc->low_at = now;
 }
@@ -144,8 +145,8 @@ static void wgt_cc_loss(struct wgt_cc *cc, u32 tn, u32 pkts, u32 now)
 	q = cc->l_n ? div_u64(cc->l_owd, cc->l_n) : 0;
 	if (cc->mode == WGT_CC_STARTUP)
 		clean = q < 1000 + cc->min_rtt / 64 + 2 * cc->owd_jitter;
-	else
-		clean = !cc->l_probe && q < wgt_cc_thresh(cc);
+	else	/* paced at what the path delivers: only a standing queue is suspicious */
+		clean = !cc->l_probe && cc->l_low < wgt_cc_thresh(cc);
 	if (p < cc->link_loss)
 		cc->link_loss -= (cc->link_loss - p) / 8;
 	else if (clean)
