@@ -278,6 +278,8 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 	r->delivered = tx->cc.delivered;
 	r->dtime = tx->cc.dtime;
 	r->sent = tx->sent;
+	r->atx = tx->cc.tx_acked;
+	r->phase = tx->cc.mode;
 	r->app_limited = tx->limited;
 	tx->t_last = now;
 	if (!tx->unacked) {

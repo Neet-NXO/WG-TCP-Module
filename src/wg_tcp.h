@@ -201,6 +201,8 @@ struct wgt_tnrec {
 	u32 delivered;		/* cc.delivered when sent */
 	u32 dtime;		/* cc.dtime when sent */
 	u32 sent;		/* cumulative bytes including this packet */
+	u32 atx;		/* cc.tx_acked when sent */
+	u8 phase;		/* cc.mode when sent */
 	bool app_limited;
 };
 
@@ -213,39 +215,35 @@ struct wgt_min {
 struct wgt_cc {
 	u32 srtt, rttvar, min_rtt;		/* us */
 	struct wgt_min rtt_min;
-	/*
-	 * One-way delay to the peer, on two unrelated clocks: only differences
-	 * mean anything. Unlike the round trip it does not see queues on the
-	 * way back.
-	 */
+	/* one-way delay to the peer; two unrelated clocks, only differences count */
 	struct wgt_min owd_min;
 	u32 owd_last, owd_jitter;
-	u32 low_at;				/* last time the path was seen empty */
+
 	u32 delivered, dtime;			/* peer's rx byte counter / clock */
-	u32 tn_acked;
-	u32 sent_acked;				/* rec.sent of tn_acked */
+	u32 tn_acked, tx_acked, sent_acked;	/* newest packet known to have arrived */
 	u32 round, round_end;
-	u32 r_owd, r_samples, r_bw;		/* gathered during this round */
-	bool queue;				/* standing queue in the last round */
-	bool r_full;				/* our queue was busy */
-	struct minmax bw;			/* KB/s, samples that say something about the path */
-	struct minmax bw_any;			/* also those limited by the application */
-	u32 full_bw;
-	u8 full_cnt;
-	u8 mode;
-	u8 cycle;
-	u32 cycle_at;
-	u32 probe_rtt_done;
+	u32 r_low, r_samples, r_bw;		/* this round: lowest queueing delay, ..., best rate */
+	u32 queue_rounds;
+
+	struct minmax bw;			/* KB/s */
 	u64 rate;				/* pacing, bytes/s, 0 = unpaced */
 	u32 cwnd;				/* bytes */
-	/* loss estimators, 1/65536 */
-	u32 loss;				/* everything */
-	u32 link_loss;				/* without a queue around */
-	u32 l_tn, l_pkts, l_at;
-	u64 l_owd;				/* sum of samples in this window */
-	u32 l_n, l_low;
-	bool l_probe;
-	bool smooth;				/* bursts get lost */
+
+	u8 mode;
+	bool foreign;				/* the queue on the path is not ours */
+	bool foreign_known;			/* ... has been examined in this phase */
+	u32 test_at;
+	bool capped;				/* running at a known rate limit */
+	u32 cap_at;
+	u32 gain_up, bw_before;
+	u32 ph_at, ph_low;			/* phase start, lowest queueing delay in it */
+	u32 ph_n, ph_tx, ph_q;			/* first packet sent in DRAIN and the queue it met */
+
+	u32 loss, link_loss, fast_loss;		/* 1/65536: all, the link's own, at full speed */
+	u32 s_ref;				/* sending rate at which link_loss was known to hold */
+	/* loss measurement window */
+	u8 w_phase;
+	u32 w_tn, w_pkts, w_bytes, w_rx, w_tx, w_sent, w_at;
 };
 
 #define WGT_FQ_BUCKETS	128

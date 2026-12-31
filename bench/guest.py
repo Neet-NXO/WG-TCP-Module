@@ -184,7 +184,7 @@ class Trace:
             f = {k: v for k, v in re.findall(r"(cwnd|ssthresh|rtt|unacked|sacked|retrans|reordering|rwnd_limited|notsent):(\S+)", m)}
             p = ns(n, "cat /proc/net/wg_tcp", check=False)
             q = {k: v for k, v in re.findall(r"(rtt|qdelay|jitter|loss|link|bw|pace|cwnd|inflight|queue|window|missing|holding|parity|retx|qdrop) ([\d./]+)", p.split("  rx:")[0])}
-            md = re.search(r"inflight \d+ (\S+)", p)
+            md = re.search(r"inflight \d+ (.+)", p)
             self.rows.append((round(time.monotonic() - t0, 2), f, q, md.group(1) if md else ""))
             time.sleep(0.1)
 

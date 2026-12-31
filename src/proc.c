@@ -21,11 +21,11 @@ static void wgt_show_flow(struct seq_file *m, struct wgt_flow *f)
 		   f->mss, s->connects, s->resets);
 	if (f->state == WGT_UDP)
 		return;
-	seq_printf(m, "  path: rtt %u/%u/%u us (min/smoothed/var) qdelay %u jitter %u loss %u.%02u%% link %u.%02u%% bw %u KB/s pace %llu KB/s cwnd %u inflight %u %s\n",
+	seq_printf(m, "  path: rtt %u/%u/%u us (min/smoothed/var) qdelay %u jitter %u loss %u.%02u%% link %u.%02u%% bw %u KB/s pace %llu KB/s cwnd %u inflight %u %s%s%s\n",
 		   cc->min_rtt, cc->srtt, cc->rttvar, wgt_cc_qdelay(cc), cc->owd_jitter, cc->loss * 100 / 65536, cc->loss * 10000 / 65536 % 100,
 		   cc->link_loss * 100 / 65536, cc->link_loss * 10000 / 65536 % 100,
 		   minmax_get(&cc->bw), div_u64(cc->rate, 1000), cc->cwnd, f->tx.sent - cc->sent_acked,
-		   wgt_cc_mode(cc));
+		   wgt_cc_mode(cc), cc->capped ? " capped" : "", cc->foreign ? " shared" : "");
 	seq_printf(m, "  tx: data %llu parity %llu retx %llu acks %llu bytes %llu qdrop %llu tlp %llu queue %u window %u/%u\n",
 		   s->tx_data, s->tx_parity, s->tx_retx, s->tx_ack, s->tx_bytes, s->q_drop, s->tlp,
 		   f->tx.fq ? wgt_fq_len(f->tx.fq) : 0, f->tx.dn - f->tx.una, f->tx.cap);
