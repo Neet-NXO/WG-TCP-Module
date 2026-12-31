@@ -101,6 +101,7 @@ static void wgt_flow_die(struct wgt_flow *f, bool rst)
 	__skb_queue_head_init(&out);
 	spin_lock_bh(&f->rx.lock);
 	spin_lock(&f->tx.lock);
+	wgt_clock(&f->tx);
 	if (rst && f->state == WGT_ESTAB) {
 		struct dst_entry *dst = wgt_tx_dst(f);
 		struct sk_buff *skb = dst ? wgt_tcp_skb(f->net, &f->key, dst, f->tx.mark, 0x14, f->tx.snd_nxt,
@@ -404,6 +405,7 @@ struct wgt_flow *wgt_handshake_in(struct net *net, struct wgt_flow *f, const str
 		__skb_queue_head_init(&out);
 		spin_lock_bh(&f->rx.lock);
 		spin_lock(&f->tx.lock);
+		wgt_clock(&f->tx);
 		if (f->state != WGT_SYN) {
 			spin_unlock(&f->tx.lock);
 			spin_unlock_bh(&f->rx.lock);
@@ -460,6 +462,7 @@ struct wgt_flow *wgt_handshake_in(struct net *net, struct wgt_flow *f, const str
 		__skb_queue_head_init(&out);
 		spin_lock_bh(&f->rx.lock);
 		spin_lock(&f->tx.lock);
+		wgt_clock(&f->tx);
 		if (f->state == WGT_SYN && !f->syn_tries) {
 			f->passive = true;
 			f->tx.iss = ack - 1;
@@ -495,6 +498,7 @@ static void wgt_maint(struct timer_list *t)
 	rcu_read_lock();
 	spin_lock(&f->rx.lock);
 	spin_lock(&f->tx.lock);
+	wgt_clock(&f->tx);
 	switch (f->state) {
 	case WGT_SYN:
 		if (time_after(now, f->last_tx + 30 * HZ)) {

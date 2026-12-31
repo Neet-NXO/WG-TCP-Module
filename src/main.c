@@ -13,6 +13,7 @@
 #include <linux/netfilter_bridge.h>
 #include <linux/netfilter_ipv4.h>
 #include <linux/netfilter_ipv6.h>
+#include <linux/ratelimit.h>
 #include <linux/rtnetlink.h>
 #include <net/addrconf.h>
 #include <net/netns/generic.h>
@@ -156,6 +157,16 @@ static bool wgt_port_listed(__be16 port)
 	return false;
 }
 
+static bool wgt_port_known(const struct wgt_net *wn, __be16 port)
+{
+	int i;
+
+	for (i = 0; i < ARRAY_SIZE(wn->port); i++)
+		if (READ_ONCE(wn->port[i]) == port)
+			return true;
+	return wgt_nports && wgt_port_listed(port);
+}
+
 /* Is a local WireGuard bound to the UDP twin of this TCP address? */
 bool wgt_port_is_wg(struct net *net, const struct wgt_key *k, struct net_device *dev, void **wg)
 {
@@ -179,7 +190,14 @@ bool wgt_port_is_wg(struct net *net, const struct wgt_key *k, struct net_device 
 		*wg = wgt_sock_wg(sk);
 		sock_put(sk);
 	}
-	return *wg || wgt_port_listed(k->lport);
+	if (!*wg && !wgt_port_listed(k->lport))
+		return false;
+	if (!wgt_port_known(wgt_pernet(net), k->lport)) {
+		struct wgt_net *wn = wgt_pernet(net);
+
+		WRITE_ONCE(wn->port[wn->nport++ % ARRAY_SIZE(wn->port)], k->lport);
+	}
+	return true;
 }
 
 /* Process context. The interface may live in another namespace than its socket. */
@@ -392,13 +410,18 @@ static unsigned int wgt_in(struct sk_buff *skb, const struct nf_hook_state *stat
 			if (th->ack || !wgt_port_is_wg(net, &k, state->in, &wg))
 				return NF_ACCEPT;
 		} else {
-			bool ours = !plen || wgt_looks_ours(skb, ihl + th->doff * 4);
+			static DEFINE_RATELIMIT_STATE(rs, HZ, 100);
 
-			if (!th->ack || th->rst || !ours)
+			if (!th->ack || th->rst || (plen && !wgt_looks_ours(skb, ihl + th->doff * 4)))
 				return NF_ACCEPT;
-			if (!wgt_cookie_ok(net, &k, ntohl(th->ack_seq) - 1) &&
-			    (!plen || !wgt_port_is_wg(net, &k, state->in, &wg)))
-				return NF_ACCEPT;
+			if (wgt_port_known(wgt_pernet(net), k.lport)) {
+				/* the peer completes a handshake, or we have lost state */
+				if (!wgt_cookie_ok(net, &k, ntohl(th->ack_seq) - 1) &&
+				    (!plen || !wgt_port_is_wg(net, &k, state->in, &wg)))
+					return NF_ACCEPT;
+			} else if (!plen || !__ratelimit(&rs) || !wgt_port_is_wg(net, &k, state->in, &wg)) {
+				return NF_ACCEPT;	/* forwarded or foreign traffic */
+			}
 		}
 	}
 	if (!wgt_csum_ok(skb, state, ihl))

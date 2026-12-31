@@ -264,7 +264,7 @@ static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u16 pr
 {
 	struct wgt_rx *rx = &f->rx;
 	struct wgt_rxslot *s, *p;
-	u32 now = now_us();
+	u32 now = rx->us;
 
 	if (seq_lt(dn, rx->next)) {
 		s = wgt_slot(rx, dn);
@@ -384,7 +384,7 @@ static struct wgt_grp *wgt_grp_get(struct wgt_rx *rx, u32 base)
 	memset(victim, 0, sizeof(*victim));
 	victim->used = true;
 	victim->base = base;
-	victim->t_first = now_us();
+	victim->t_first = rx->us;
 	return victim;
 }
 
@@ -455,7 +455,7 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 		if (!skb)
 			continue;
 		if (seq_lt(dn, rx->high) && s->state == WGT_S_MISSING) {
-			lag = now_us() - s->t_miss;
+			lag = rx->us - s->t_miss;
 			lag += lag / 2;
 			if (lag > rx->fec_lag)
 				rx->fec_lag = min(lag, wgt_rtt(f) / 2);
@@ -578,7 +578,7 @@ static void wgt_ack_out(struct wgt_flow *f, bool force, struct sk_buff_head *out
 {
 	struct wgt_rx *rx = &f->rx;
 	struct wgt_ackbuf b;
-	u32 now = now_us();
+	u32 now = rx->us;
 	int n = wgt_collect_nacks(f, b.r, now);
 
 	if (!n && !force)
@@ -595,6 +595,8 @@ static void wgt_ack_out(struct wgt_flow *f, bool force, struct sk_buff_head *out
 	b.a.n = htons(n);
 	rx->ack_pending = 0;
 	spin_lock(&f->tx.lock);
+	f->tx.ns = rx->ns;
+	f->tx.us = rx->us;
 	wgt_tx_ctl(f, WGT_K_ACK, &b, sizeof(b.a) + n * sizeof(b.r[0]), out);
 	f->st.tx_ack++;
 	spin_unlock(&f->tx.lock);
@@ -612,8 +614,8 @@ static u32 wgt_nack_tick(const struct wgt_flow *f)
 
 static void wgt_rx_arm(struct wgt_flow *f, u32 us)
 {
-	u64 at = ktime_get_ns() + (u64)us * NSEC_PER_USEC;
 	struct wgt_rx *rx = &f->rx;
+	u64 at = rx->ns + (u64)us * NSEC_PER_USEC;
 
 	if (f->state != WGT_ESTAB || (rx->timer_at && rx->timer_at <= at))
 		return;
@@ -680,7 +682,8 @@ static enum hrtimer_restart wgt_rx_timer(struct hrtimer *t)
 	rx->timer_at = 0;
 	if (f->state != WGT_ESTAB)
 		goto out;
-	now = now_us();
+	wgt_clock(rx);
+	now = rx->us;
 	while (rx->miss_head != WGT_NIL && now - rx->slot[rx->miss_head].t_miss > wgt_hold(f))
 		wgt_rx_giveup(f, &rx->slot[rx->miss_head]);
 	wgt_rx_advance(rx);
@@ -698,7 +701,7 @@ out:
 
 static void wgt_rx_tn(struct wgt_rx *rx, const struct wgt_hdr *h, u32 wire)
 {
-	u32 tn = expand24(rx->tn_max, get24(h->tn)), now = now_us();
+	u32 tn = expand24(rx->tn_max, get24(h->tn)), now = rx->us;
 
 	rx->pkts++;
 	rx->bytes += wire;
@@ -741,6 +744,7 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 		spin_unlock(&rx->lock);
 		goto drop;
 	}
+	wgt_clock(rx);
 	if (seq_lt(rx->rcv_nxt, end))
 		WRITE_ONCE(rx->rcv_nxt, end);
 	f->st.rx_bytes += plen;
@@ -759,9 +763,9 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 			f->st.rx_retx++;
 		if (h.a != WGT_NOGRP) {
 			rx->fec_on = true;
-			rx->t_fec = now_us();
+			rx->t_fec = rx->us;
 			wgt_grp_data(f, dn, h.a, type, prev, skb, off);
-		} else if (rx->fec_on && now_us() - rx->t_fec > USEC_PER_SEC) {
+		} else if (rx->fec_on && rx->us - rx->t_fec > USEC_PER_SEC) {
 			rx->fec_on = false;
 		}
 		wgt_decap(f, skb, ihl, thl, type);
@@ -802,11 +806,13 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 				goto drop;
 			}
 			spin_lock(&f->tx.lock);
+			wgt_clock(&f->tx);
 			wgt_hello_in(f, hl, &out);
 			spin_unlock(&f->tx.lock);
 		} else if (h.kt == WGT_K_ACK && len >= sizeof(struct wgt_ack)) {
 			f->st.rx_ack++;
 			spin_lock(&f->tx.lock);
+			wgt_clock(&f->tx);
 			wgt_tx_ack_in(f, (const struct wgt_ack *)p, len, &out);
 			spin_unlock(&f->tx.lock);
 		}

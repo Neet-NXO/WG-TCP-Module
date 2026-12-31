@@ -148,6 +148,12 @@ static inline u32 now_us(void)
 	return div_u64(ktime_get_ns(), NSEC_PER_USEC);
 }
 
+/* for struct wgt_tx and struct wgt_rx */
+#define wgt_clock(x) do {					\
+	(x)->ns = ktime_get_ns();				\
+	(x)->us = div_u64((x)->ns, NSEC_PER_USEC);		\
+} while (0)
+
 /* ---- FEC ---------------------------------------------------------------- */
 
 #define WGT_KMAX	32
@@ -247,6 +253,8 @@ struct wgt_fq;
 
 struct wgt_tx {
 	spinlock_t lock;
+	u64 ns;				/* time, read once when the lock is taken */
+	u32 us;
 	u32 iss, snd_nxt;
 	u32 tn, dn, una;
 	u32 cap;
@@ -322,6 +330,8 @@ struct wgt_grp {
 
 struct wgt_rx {
 	spinlock_t lock;
+	u64 ns;				/* time, read once when the lock is taken */
+	u32 us;
 	u32 rcv_nxt;		/* TCP level, written under lock, read anywhere */
 	u32 tn_max, t_tn_max;
 	u32 pkts, bytes;
@@ -400,6 +410,8 @@ extern struct workqueue_struct *wgt_wq;
 /* main.c */
 struct wgt_net {
 	int enabled;
+	__be16 port[8];		/* where we have seen a local WireGuard */
+	u8 nport;
 	struct ctl_table_header *ctl;
 };
 struct wgt_net *wgt_pernet(struct net *net);
@@ -449,7 +461,7 @@ void wgt_fq_free(struct wgt_fq *q);
 u32 wgt_fq_purge(struct wgt_fq *q);
 unsigned int wgt_fq_len(const struct wgt_fq *q);
 u32 wgt_fq_enqueue(struct wgt_fq *q, struct sk_buff *skb, u32 limit);
-struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 target_us, u64 *drops);
+struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 now, u32 target, u64 *drops);
 
 /* cc.c */
 void wgt_cc_init(struct wgt_cc *cc);

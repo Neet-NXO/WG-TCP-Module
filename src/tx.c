@@ -267,7 +267,7 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 {
 	struct wgt_tx *tx = &f->tx;
 	struct wgt_tnrec *r = &tx->rec[tx->tn & (tx->cap - 1)];
-	u32 now = now_us(), wire = wgt_wire_len(f, plen);
+	u32 now = tx->us, wire = wgt_wire_len(f, plen);
 
 	if (now - tx->t_last > 10 * USEC_PER_SEC && tx->t_last)
 		wgt_cc_idle(&tx->cc);
@@ -286,10 +286,8 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 	}
 	f->st.tx_bytes += plen;
 	if (tx->cc.rate && wgt_p_pace) {
-		u64 t = ktime_get_ns();
-
 		/* an idle link earns at most a millisecond of burst */
-		tx->pace_ns = max(tx->pace_ns, t - NSEC_PER_MSEC) +
+		tx->pace_ns = max(tx->pace_ns, tx->ns - NSEC_PER_MSEC) +
 			      div64_u64((u64)wire * NSEC_PER_SEC, tx->cc.rate);
 	}
 }
@@ -415,7 +413,7 @@ static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, u16 prev, const u8 *p
 	}
 	wgt_gf_rows(tx->par, p, c, tx->grp_m, len);
 	tx->grp_len = max_t(u32, tx->grp_len, len);
-	tx->t_grp = now_us();
+	tx->t_grp = tx->us;
 	return i;
 }
 
@@ -493,7 +491,7 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 	s->type = type;
 	s->nretx = 0;
 	s->queued = false;
-	s->t_tx = now_us();
+	s->t_tx = tx->us;
 	if (wgt_p_arq) {
 		s->skb = skb_clone(skb, GFP_ATOMIC);
 		if (s->skb) {
@@ -558,7 +556,7 @@ static struct sk_buff *wgt_emit_retx(struct wgt_flow *f, u32 dn)
 	skb->mark = tx->mark;
 	skb->priority = tx->priority;
 	skb_dst_set(skb, dst_clone(dst));
-	s->t_tx = now_us();
+	s->t_tx = tx->us;
 	s->tn = tx->tn;
 	if (s->nretx < 255)
 		s->nretx++;
@@ -650,7 +648,7 @@ static u32 wgt_qtarget(const struct wgt_tx *tx)
 void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 {
 	struct wgt_tx *tx = &f->tx;
-	u64 now = ktime_get_ns(), at = 0;
+	u64 now = tx->ns, at = 0;
 	struct sk_buff *skb;
 	bool more = true;
 	u32 dn, us;
@@ -663,7 +661,7 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 		} else if ((skb = __skb_dequeue(&tx->parq))) {
 			skb = wgt_emit_parity(f, skb);
 		} else if ((skb = __skb_dequeue(&tx->synq)) ||
-			   (tx->fq && (skb = wgt_fq_dequeue(tx->fq, wgt_qtarget(tx), &f->st.q_drop)))) {
+			   (tx->fq && (skb = wgt_fq_dequeue(tx->fq, tx->us, wgt_qtarget(tx), &f->st.q_drop)))) {
 			if (!wgt_emit_data(f, skb, WGT_CB(skb)->type))
 				skb = NULL;
 		} else if (wgt_rtx_next(tx, &dn, true)) {
@@ -680,7 +678,7 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 		if (skb)
 			__skb_queue_tail(out, skb);
 	}
-	us = now_us();
+	us = tx->us;
 	if (more && wgt_tx_pending(tx)) {
 		if (tx->sent - tx->cc.sent_acked < tx->cc.cwnd) {
 			at = tx->pace_ns;
@@ -738,6 +736,7 @@ static enum hrtimer_restart wgt_tx_timer(struct hrtimer *t)
 	__skb_queue_head_init(&out);
 	rcu_read_lock();
 	spin_lock(&f->tx.lock);
+	wgt_clock(&f->tx);
 	f->tx.timer_at = 0;
 	wgt_tx_run(f, &out);
 	spin_unlock(&f->tx.lock);
@@ -759,6 +758,7 @@ unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 	}
 	__skb_queue_head_init(&out);
 	spin_lock_bh(&tx->lock);
+	wgt_clock(tx);
 	f->last_tx = jiffies;
 	wgt_tx_learn(f, skb);
 	switch (f->state) {
@@ -778,7 +778,7 @@ unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 		break;
 	case WGT_ESTAB:
 		if ((!tx->fq || !wgt_fq_len(tx->fq)) && skb_queue_empty(&tx->parq) && skb_queue_empty(&tx->synq) &&
-		    tx->rtx_head == tx->rtx_tail && wgt_can_send(tx, ktime_get_ns())) {
+		    tx->rtx_head == tx->rtx_tail && wgt_can_send(tx, tx->ns)) {
 			if (!wgt_emit_data(f, skb, type))
 				break;
 			__skb_queue_tail(&out, skb);
@@ -787,7 +787,7 @@ unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 			__skb_queue_tail(&tx->synq, skb);
 		} else {
 			WGT_CB(skb)->type = type;
-			WGT_CB(skb)->enq_us = now_us();
+			WGT_CB(skb)->enq_us = tx->us;
 			f->st.q_drop += wgt_fq_enqueue(tx->fq, skb,
 						       max_t(u64, div_u64(tx->cc.rate, 4), 256 * 1024));
 		}
@@ -811,7 +811,7 @@ unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 void wgt_tx_ack_in(struct wgt_flow *f, const struct wgt_ack *a, unsigned int len, struct sk_buff_head *out)
 {
 	struct wgt_tx *tx = &f->tx;
-	u32 now = now_us(), next = ntohl(a->dn_next), tn = ntohl(a->tn_max);
+	u32 now = tx->us, next = ntohl(a->dn_next), tn = ntohl(a->tn_max);
 	int i, n = min_t(int, ntohs(a->n), (len - sizeof(*a)) / sizeof(a->r[0]));
 	bool gone = false;
 

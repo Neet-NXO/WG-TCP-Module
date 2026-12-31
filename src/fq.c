@@ -129,10 +129,10 @@ static bool wgt_codel_over(struct wgt_fqb *b, const struct sk_buff *skb, u32 now
 	return !seq_lt(now, b->first_above);
 }
 
-static struct sk_buff *wgt_codel_pop(struct wgt_fq *q, struct wgt_fqb *b, u32 target, u64 *drops)
+static struct sk_buff *wgt_codel_pop(struct wgt_fq *q, struct wgt_fqb *b, u32 now, u32 target, u64 *drops)
 {
 	struct sk_buff *skb = wgt_fqb_pop(q, b);
-	u32 now = now_us(), interval = max(target * 5, 100000u);
+	u32 interval = max(target * 5, 100000u);
 	bool over;
 
 	if (!skb) {
@@ -166,7 +166,7 @@ static struct sk_buff *wgt_codel_pop(struct wgt_fq *q, struct wgt_fqb *b, u32 ta
 	return skb;
 }
 
-struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 target, u64 *drops)
+struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 now, u32 target, u64 *drops)
 {
 	struct list_head *head;
 	struct sk_buff *skb;
@@ -182,7 +182,7 @@ struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 target, u64 *drops)
 			list_move_tail(&b->list, &q->old);
 			continue;
 		}
-		skb = wgt_codel_pop(q, b, target, drops);
+		skb = wgt_codel_pop(q, b, now, target, drops);
 		if (!skb) {
 			if (head == &q->new && !list_empty(&q->old))
 				list_move_tail(&b->list, &q->old);
