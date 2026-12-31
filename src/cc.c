@@ -8,6 +8,8 @@
  * send more than we let through) or a standing queue on the path: a whole
  * round trip in which even the fastest packet took longer than it could, one
  * way. Jitter alone does not qualify, nor does congestion on the way back.
+ * On a path that loses packets bursts are smoothed from the start, at a rate
+ * that leaves every inner sender room to double.
  *
  * Loss by itself is not a congestion signal here; telling weak links from full
  * ones is the whole point. Loss seen while the path has no queue is a property
@@ -23,6 +25,7 @@ enum { WGT_CC_STARTUP, WGT_CC_DRAIN, WGT_CC_PROBE_BW, WGT_CC_PROBE_RTT };
 
 #define GAIN_UNIT	256
 #define GAIN_DRAIN	128
+#define GAIN_STARTUP	640
 
 static const u16 wgt_cycle[] = { 320, 192, 256, 256, 256, 256, 256, 256 };
 
@@ -31,6 +34,7 @@ static const u16 wgt_cycle[] = { 320, 192, 256, 256, 256, 256, 256, 256 };
 #define WGT_PROBE_RTT	(10 * USEC_PER_SEC)
 #define WGT_CWND_MIN	(32 * 1500)
 #define WGT_LOSS_CAP	(65536 * 35 / 100)
+#define WGT_LOSSY	(65536 / 100)
 
 const char *wgt_cc_mode(const struct wgt_cc *cc)
 {
@@ -51,7 +55,10 @@ void wgt_cc_idle(struct wgt_cc *cc)
 	cc->mode = WGT_CC_STARTUP;
 	cc->rate = 0;
 	cc->cwnd = U32_MAX / 4;
+	cc->full_bw = 0;
+	cc->full_cnt = 0;
 	minmax_reset(&cc->bw, cc->round, 0);
+	minmax_reset(&cc->bw_any, cc->round, 0);
 }
 
 static void wgt_min_add(struct wgt_min *m, u32 v, u32 now)
@@ -99,11 +106,12 @@ u32 wgt_cc_qdelay(const struct wgt_cc *cc)
 	return cc->owd_min.valid ? cc->owd_last - wgt_min_get(&cc->owd_min) : 0;
 }
 
-static void wgt_cc_owd(struct wgt_cc *cc, u32 owd, u32 now)
+static void wgt_cc_owd(struct wgt_cc *cc, u32 owd, u32 inflight, u32 now)
 {
 	u32 d = abs((s32)(owd - cc->owd_last));
 
-	if (cc->owd_min.valid && d < 10 * USEC_PER_SEC)
+	/* only a sparse flow can tell the path's jitter from its own queue */
+	if (cc->owd_min.valid && d < 10 * USEC_PER_SEC && inflight < 8 * 1500)
 		cc->owd_jitter += ((s32)d - (s32)cc->owd_jitter) / 16;
 	cc->owd_last = owd;
 	wgt_min_add(&cc->owd_min, owd, now);
@@ -132,15 +140,16 @@ static void wgt_cc_loss(struct wgt_cc *cc, u32 tn, u32 pkts, u32 now)
 		return;
 	p = got < sent ? (u32)div_u64((u64)(sent - got) << 16, sent) : 0;
 	wgt_ewma_loss(&cc->loss, p);
-	if (cc->l_n && div_u64(cc->l_owd, cc->l_n) < wgt_cc_thresh(cc))
+	if (p < cc->link_loss)
+		cc->link_loss -= (cc->link_loss - p) / 8;
+	else if (!cc->l_probe && cc->l_n && div_u64(cc->l_owd, cc->l_n) < wgt_cc_thresh(cc))
 		wgt_ewma_loss(&cc->link_loss, p);
-	else if (p < cc->link_loss)
-		cc->link_loss -= (cc->link_loss - p) / 16;
 	cc->l_tn = tn;
 	cc->l_pkts = pkts;
 	cc->l_at = now;
 	cc->l_owd = 0;
 	cc->l_n = 0;
+	cc->l_probe = false;
 }
 
 static u32 wgt_cc_bdp(const struct wgt_cc *cc, u32 bw)
@@ -166,13 +175,18 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 	cc->sent_acked = r->sent;
 	cc->delivered = bytes;
 	cc->dtime = rx_us;
-	wgt_cc_owd(cc, rx_us - r->t_tx, now);
+	wgt_cc_owd(cc, rx_us - r->t_tx, inflight, now);
 
 	if ((r->dtime || r->delivered) && us >= max(cc->min_rtt / 2, 500u) && us < 10 * USEC_PER_SEC)
 		kbs = min_t(u64, div_u64((u64)got * 1000, us), U32_MAX);
 	cc->r_bw = max(cc->r_bw, kbs);
-	if (kbs && !r->app_limited)
-		minmax_running_max(&cc->bw, WGT_BW_ROUNDS, cc->round, kbs);
+	if (kbs) {
+		minmax_running_max(&cc->bw_any, WGT_BW_ROUNDS, cc->round, kbs);
+		if (!r->app_limited) {
+			minmax_running_max(&cc->bw, WGT_BW_ROUNDS, cc->round, kbs);
+			cc->r_full = true;
+		}
+	}
 
 	if (!seq_lt(r->delivered, cc->round_end)) {
 		cc->round_end = bytes;
@@ -182,16 +196,28 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 		if (cc->queue && cc->r_bw)
 			minmax_running_max(&cc->bw, WGT_BW_ROUNDS, cc->round, cc->r_bw);
 	}
+	/* losses while we push harder than the path delivers are our own fault */
+	cc->l_probe |= cc->mode == WGT_CC_DRAIN || (cc->mode == WGT_CC_PROBE_BW && cc->cycle < 2);
 	wgt_cc_loss(cc, tn, pkts, now);
 	bw = minmax_get(&cc->bw);
 	bdp = wgt_cc_bdp(cc, bw);
 
 	switch (cc->mode) {
 	case WGT_CC_STARTUP:
-		if (!round || !cc->queue || !cc->r_bw)
+		if (!round)
 			break;
-		/* a link that is backed up delivers at its capacity */
-		cc->mode = WGT_CC_DRAIN;
+		if (cc->queue && cc->r_bw) {
+			/* a link that is backed up delivers at its capacity */
+			cc->mode = WGT_CC_DRAIN;
+		} else if (cc->r_full) {
+			/* or: we hold packets back, yet delivery stopped growing */
+			if (bw >= cc->full_bw + cc->full_bw / 4) {
+				cc->full_bw = bw;
+				cc->full_cnt = 0;
+			} else if (++cc->full_cnt >= 3) {
+				cc->mode = WGT_CC_DRAIN;
+			}
+		}
 		break;
 	case WGT_CC_DRAIN:
 		if (inflight <= bdp) {
@@ -234,10 +260,15 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 	if (round) {
 		cc->r_samples = 0;
 		cc->r_bw = 0;
+		cc->r_full = false;
 	}
 
 	switch (cc->mode) {
 	case WGT_CC_STARTUP:
+		if (cc->loss < WGT_LOSSY && !cc->rate)
+			return;
+		cc->rate = max_t(u64, cc->rate, 64 * 1500ULL * USEC_PER_SEC / max(cc->min_rtt, 1000u));
+		cc->rate = max_t(u64, cc->rate, (u64)minmax_get(&cc->bw_any) * 1000 * GAIN_STARTUP / GAIN_UNIT);
 		return;
 	case WGT_CC_DRAIN:
 		gain = GAIN_DRAIN;

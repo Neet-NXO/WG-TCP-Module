@@ -214,7 +214,11 @@ struct wgt_cc {
 	u32 round, round_end;
 	u32 r_owd, r_samples, r_bw;		/* gathered during this round */
 	bool queue;				/* standing queue in the last round */
-	struct minmax bw;			/* KB/s */
+	bool r_full;				/* our queue was busy */
+	struct minmax bw;			/* KB/s, samples that say something about the path */
+	struct minmax bw_any;			/* also those limited by the application */
+	u32 full_bw;
+	u8 full_cnt;
 	u8 mode;
 	u8 cycle;
 	u32 cycle_at;
@@ -227,6 +231,7 @@ struct wgt_cc {
 	u32 l_tn, l_pkts, l_at;
 	u64 l_owd;				/* sum of samples in this window */
 	u32 l_n;
+	bool l_probe;
 };
 
 #define WGT_FQ_BUCKETS	64
