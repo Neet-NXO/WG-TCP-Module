@@ -216,6 +216,23 @@ def bulk(src, dst, secs, streams=1, port=5201):
             "wire_ratio": w[d]["bytes"] / max(rx["bytes"], 1), "wire": w, "lat": lat}
 
 
+def wl_fetch():
+    """Short transfers: completion time of 1 MB and 20 MB downloads, three each."""
+    r = {}
+    for name, size in (("1M", 1 << 20), ("20M", 20 << 20)):
+        ts = []
+        for i in range(3):
+            port = 5300 + i
+            srv = bg(HOST["s"], f"{PROBE} serve {port} {size}")
+            time.sleep(0.2)
+            out = ns(HOST["c"], f"timeout 60 {PROBE} fetch {IP['s']} {port}", check=False).split()
+            ts.append(float(out[1]) / 1e3 if out and out[0] == str(size) else 60.0)
+            srv.kill()
+            time.sleep(0.5)
+        r[name] = sum(ts) / len(ts)
+    return r
+
+
 def wl_conn():
     """Time from interfaces up to the first inner reply."""
     t = time.monotonic()
@@ -261,7 +278,7 @@ def stats():
 
 T = case.get("secs", 15)
 WL = {
-    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp,
+    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp, "fetch": wl_fetch,
     "down": lambda: bulk("s", "c", T), "up": lambda: bulk("c", "s", T),
     "down4": lambda: bulk("s", "c", T, 4), "up4": lambda: bulk("c", "s", T, 4),
 }

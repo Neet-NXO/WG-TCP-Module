@@ -7,7 +7,7 @@
 
 A variant is NAME[@module.ko][:param=value,...]; "udp" is plain WireGuard.
 """
-import argparse, concurrent.futures as cf, json, os, subprocess, sys, tempfile, time
+import argparse, concurrent.futures as cf, json, os, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -28,20 +28,34 @@ def parse_variant(v):
 
 
 def run_case(case, work, timeout):
+    """A guest process that busy-waits freezes the infinitely fast virtual CPU: retry at real CPU speed."""
+    r = run_guest(case, work, timeout, "inf-cpu")
+    if "error" in r and r["wall"] >= timeout:
+        r = run_guest(case, work, timeout * 2, "")
+        r["real_cpu"] = True
+    return r
+
+
+def run_guest(case, work, timeout, clock):
     tag = f"{case['variant']}-{case['name']}-{case['seed']}"
     path = os.path.join(work, tag + ".json")
     case = dict(case, out=os.path.join(work, tag + ".out"), kdir=KDIR, tc=TC)
     json.dump(case, open(path, "w"))
+    if os.path.exists(case["out"]):
+        os.unlink(case["out"])
     cmd = [KDIR + "/linux", "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/", "rw",
            f"init={HERE}/guest.sh", f"wgt_case={path}", f"wgt_dir={HERE}", "con=null", "con0=null,fd:1",
-           "quiet", "panic=-1", "panic_on_oops=1", "time-travel=inf-cpu", f"umid=wgt-{os.getpid()}-{tag}"]
+           "quiet", "panic=-1", "panic_on_oops=1", "time-travel" + (f"={clock}" if clock else ""),
+           f"umid=wgt-{os.getpid()}-{tag}"]
     t = time.time()
     log = open(os.path.join(work, tag + ".con"), "w")
+    p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+                         env=dict(os.environ, TMPDIR="/dev/shm" if os.access("/dev/shm", os.W_OK) else "/tmp"))
     try:
-        subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, timeout=timeout,
-                       env=dict(os.environ, TMPDIR="/dev/shm" if os.access("/dev/shm", os.W_OK) else "/tmp"))
+        p.wait(timeout)
     except subprocess.TimeoutExpired:
-        pass
+        os.killpg(p.pid, signal.SIGKILL)
+        p.wait()
     try:
         r = json.load(open(case["out"]))
     except (OSError, ValueError):
@@ -74,6 +88,8 @@ COLS = [
     ("wire/good", lambda r: g(r, "down", "wire_ratio"), "{:.3f}"),
     ("up Mb/s", lambda r: g(r, "up", "mbps"), "{:.1f}"),
     ("4x Mb/s", lambda r: g(r, "down4", "mbps"), "{:.1f}"),
+    ("1M s", lambda r: g(r, "fetch", "1M"), "{:.2f}"),
+    ("20M s", lambda r: g(r, "fetch", "20M"), "{:.2f}"),
     ("rr loss%", lambda r: g(r, "rr", "loss_pct"), "{:.2f}"),
     ("rr p50/p99 ms", lambda r: (g(r, "rr", "p50"), g(r, "rr", "p99")), None),
     ("cbr loss%", lambda r: g(r, "udp", "loss_pct"), "{:.2f}"),
@@ -115,7 +131,7 @@ def main():
     r = sub.add_parser("run")
     r.add_argument("-v", "--variant", action="append", required=True)
     r.add_argument("-s", "--scenarios", default="quick", help="comma list, 'quick' or 'all'")
-    r.add_argument("-w", "--workloads", default="rr,udp,down,up,down4")
+    r.add_argument("-w", "--workloads", default="rr,udp,fetch,down,up,down4")
     r.add_argument("-n", "--seeds", type=int, default=1)
     r.add_argument("-t", "--secs", type=int, default=15)
     r.add_argument("-j", "--jobs", type=int, default=os.cpu_count())

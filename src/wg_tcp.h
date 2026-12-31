@@ -232,6 +232,7 @@ struct wgt_cc {
 	u64 l_owd;				/* sum of samples in this window */
 	u32 l_n;
 	bool l_probe;
+	bool smooth;				/* bursts get lost */
 };
 
 #define WGT_FQ_BUCKETS	64

@@ -5,6 +5,10 @@
  *   owdprobe recv <port> <idle-timeout-ms>          (prints one JSON object)
  *   owdprobe send <ip> <port> <pps> <size> <ms>
  *
+ *   owdprobe serve <port> <bytes>                   (one TCP connection)
+ *   owdprobe fetch <ip> <port>                      (prints bytes and ms)
+ *
+ * Blocking I/O only: busy waiting would stop the guest's virtual clock.
  * Both ends must share CLOCK_MONOTONIC (i.e. network namespaces on one kernel).
  */
 #include <arpa/inet.h>
@@ -118,8 +122,53 @@ static int do_send(const char *ip, int port, double pps, int size, int ms)
 	return 0;
 }
 
+static int do_serve(int port, long bytes)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(port) };
+	int fd = socket(AF_INET, SOCK_STREAM, 0), one = 1, s;
+	static char buf[65536];
+
+	setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+	if (bind(fd, (void *)&a, sizeof(a)) || listen(fd, 1))
+		return perror("listen"), 1;
+	s = accept(fd, NULL, NULL);
+	while (bytes > 0) {
+		ssize_t n = write(s, buf, bytes < (long)sizeof(buf) ? bytes : (long)sizeof(buf));
+
+		if (n <= 0)
+			return 1;
+		bytes -= n;
+	}
+	shutdown(s, SHUT_WR);
+	while (read(s, buf, sizeof(buf)) > 0)
+		;
+	return 0;
+}
+
+static int do_fetch(const char *ip, int port)
+{
+	struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(port) };
+	int fd = socket(AF_INET, SOCK_STREAM, 0);
+	static char buf[65536];
+	uint64_t t = now_ns();
+	long total = 0;
+	ssize_t n;
+
+	inet_pton(AF_INET, ip, &a.sin_addr);
+	if (connect(fd, (void *)&a, sizeof(a)))
+		return perror("connect"), 1;
+	while ((n = read(fd, buf, sizeof(buf))) > 0)
+		total += n;
+	printf("%ld %.3f\n", total, (now_ns() - t) / 1e6);
+	return 0;
+}
+
 int main(int c, char **v)
 {
+	if (c == 4 && !strcmp(v[1], "serve"))
+		return do_serve(atoi(v[2]), atol(v[3]));
+	if (c == 4 && !strcmp(v[1], "fetch"))
+		return do_fetch(v[2], atoi(v[3]));
 	if (c == 4 && !strcmp(v[1], "recv"))
 		return do_recv(atoi(v[2]), atoi(v[3]));
 	if (c == 7 && !strcmp(v[1], "send"))

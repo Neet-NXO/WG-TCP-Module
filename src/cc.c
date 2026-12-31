@@ -8,8 +8,8 @@
  * send more than we let through) or a standing queue on the path: a whole
  * round trip in which even the fastest packet took longer than it could, one
  * way. Jitter alone does not qualify, nor does congestion on the way back.
- * On a path that loses packets bursts are smoothed from the start, at a rate
- * that leaves every inner sender room to double.
+ * Where bursts overflow a shallow buffer they are smoothed even before the
+ * capacity is known, at a rate that leaves every inner sender room to double.
  *
  * Loss by itself is not a congestion signal here; telling weak links from full
  * ones is the whole point. Loss seen while the path has no queue is a property
@@ -134,16 +134,24 @@ static void wgt_ewma_loss(u32 *avg, u32 p)
 
 static void wgt_cc_loss(struct wgt_cc *cc, u32 tn, u32 pkts, u32 now)
 {
-	u32 sent = tn - cc->l_tn, got = pkts - cc->l_pkts, p;
+	u32 sent = tn - cc->l_tn, got = pkts - cc->l_pkts, p, q;
+	bool clean;
 
 	if (sent < 100 || now - cc->l_at < cc->min_rtt / 2)
 		return;
 	p = got < sent ? (u32)div_u64((u64)(sent - got) << 16, sent) : 0;
 	wgt_ewma_loss(&cc->loss, p);
+	q = cc->l_n ? div_u64(cc->l_owd, cc->l_n) : 0;
+	if (cc->mode == WGT_CC_STARTUP)
+		clean = q < 1000 + cc->min_rtt / 64 + 2 * cc->owd_jitter;
+	else
+		clean = !cc->l_probe && q < wgt_cc_thresh(cc);
 	if (p < cc->link_loss)
 		cc->link_loss -= (cc->link_loss - p) / 8;
-	else if (!cc->l_probe && cc->l_n && div_u64(cc->l_owd, cc->l_n) < wgt_cc_thresh(cc))
+	else if (clean)
 		wgt_ewma_loss(&cc->link_loss, p);
+	else if (p > cc->link_loss + WGT_LOSSY)
+		cc->smooth = true;
 	cc->l_tn = tn;
 	cc->l_pkts = pkts;
 	cc->l_at = now;
@@ -265,7 +273,7 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 
 	switch (cc->mode) {
 	case WGT_CC_STARTUP:
-		if (cc->loss < WGT_LOSSY && !cc->rate)
+		if (!cc->smooth)
 			return;
 		cc->rate = max_t(u64, cc->rate, 64 * 1500ULL * USEC_PER_SEC / max(cc->min_rtt, 1000u));
 		cc->rate = max_t(u64, cc->rate, (u64)minmax_get(&cc->bw_any) * 1000 * GAIN_STARTUP / GAIN_UNIT);
