@@ -151,12 +151,12 @@ static void wgt_avg_loss(u32 *avg, u32 p, u32 n, u32 mem)
 	*avg += (s32)(((s64)p - *avg) * (s32)min(n, mem) / (s32)mem);
 }
 
-/* Are p, seen in n packets, more than chance makes of the expected rate? */
-static bool wgt_loss_excess(u32 p, u32 expect, u32 n)
+/* Is p, seen in n packets, more than margin and chance make of the expected rate? */
+static bool wgt_loss_excess(u32 p, u32 expect, u32 margin, u32 n)
 {
 	u32 sigma = int_sqrt64(div_u64((u64)max(expect, 65536u / n) * 65536 * WGT_BURST, n));
 
-	return p > expect + 65536 / 50 + 3 * sigma;
+	return p > expect + margin + 3 * sigma;
 }
 
 static u32 wgt_kbs(u32 bytes, u32 us)
@@ -181,14 +181,19 @@ static void wgt_cc_enter(struct wgt_cc *cc, u8 mode, u32 now)
  */
 static void wgt_cc_cap(struct wgt_cc *cc, u32 kbs, u32 now)
 {
+	bool first = cc->mode == WGT_CC_STARTUP;
+
+	if (first)	/* this window may include a pause; the limit is at least what we have seen */
+		kbs = max3(kbs, cc->r_bw, cc->r_bw_prev);
 	if (!kbs)
 		return;
 	minmax_reset(&cc->bw, cc->round, kbs);
 	cc->capped = true;
 	cc->cap_at = now;
+	cc->cap_us = first ? 8 * cc->min_rtt : max(2 * USEC_PER_SEC, 32 * cc->min_rtt);
 	cc->gain_up = GAIN_UP;
 	cc->fast_loss = cc->link_loss;
-	if (cc->mode == WGT_CC_STARTUP)
+	if (first)
 		wgt_cc_enter(cc, WGT_CC_DRAIN, now);
 }
 
@@ -201,13 +206,14 @@ static void wgt_loss_window(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 n,
 	if (cc->w_phase == WGT_CC_STARTUP) {
 		if (n < 100)
 			return;
-		if (cc->s_ref && skbs > cc->s_ref + cc->s_ref / 8 && p > cc->link_loss + 65536 / 10) {
+		if (cc->s_ref && skbs > cc->s_ref + cc->s_ref / 8 &&
+		    wgt_loss_excess(p, cc->link_loss, 65536 / 20, n)) {
 			/* sending more only lost more */
 			wgt_cc_cap(cc, kbs, now);
 			return;
 		}
-		cc->s_ref = skbs;
-		wgt_ewma(&cc->link_loss, p, 4, 16);
+		wgt_ewma(&cc->link_loss, p, cc->s_ref ? 4 : 1, 16);
+		cc->s_ref = max(skbs, 1u);
 		cc->fast_loss = cc->link_loss;
 	} else if (cc->w_phase == WGT_CC_UP || cc->w_phase == WGT_CC_CRUISE) {
 		if (skbs < bw - bw / 8) {	/* the application did not even try */
@@ -217,7 +223,7 @@ static void wgt_loss_window(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 n,
 		wgt_avg_loss(&cc->fast_loss, p, n, WGT_LOSS_MEM);
 		if (cc->fast_loss < cc->link_loss)
 			wgt_avg_loss(&cc->link_loss, cc->fast_loss, n, WGT_LOSS_MEM);
-		else if (wgt_loss_excess(cc->fast_loss, cc->link_loss, WGT_LOSS_MEM))
+		else if (wgt_loss_excess(cc->fast_loss, cc->link_loss, 65536 / 50, WGT_LOSS_MEM))
 			wgt_cc_cap(cc, kbs, now);
 	} else {
 		wgt_avg_loss(&cc->link_loss, p, n, WGT_LOSS_MEM / 2);
@@ -229,7 +235,7 @@ static void wgt_cc_loss(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u3
 {
 	u32 n = tn - cc->w_tn;
 
-	if (r->phase == cc->w_phase && (n < WGT_WINDOW || now - cc->w_at < cc->min_rtt / 2))
+	if (r->phase == cc->w_phase && (n < (r->phase == WGT_CC_STARTUP ? WGT_WINDOW / 2 : WGT_WINDOW) || now - cc->w_at < cc->min_rtt / 2))
 		return;
 	if (r->phase != cc->w_phase && n < 20 && cc->w_phase == WGT_CC_STARTUP)
 		n = 0;
@@ -336,7 +342,7 @@ static void wgt_cc_step(struct wgt_cc *cc, const struct wgt_tnrec *r, bool round
 		}
 		break;
 	case WGT_CC_CRUISE:
-		if (cc->capped && now - cc->cap_at < max(2 * USEC_PER_SEC, 32 * rtt)) {
+		if (cc->capped && now - cc->cap_at < cc->cap_us) {
 			/* keep measuring the link's own loss */
 			if (el > 16 * rtt) {
 				cc->bw_before = U32_MAX / 2;
@@ -379,6 +385,7 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 	wgt_cc_step(cc, r, round, inflight, us, qdelay, now);
 	if (round) {
 		cc->r_samples = 0;
+		cc->r_bw_prev = cc->r_bw;
 		cc->r_bw = 0;
 	}
 

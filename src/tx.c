@@ -318,7 +318,8 @@ static int wgt_fec_m(struct wgt_flow *f, int k)
 		tx->fec_p = p;
 		for (i = 1; i <= WGT_KMAX; i++) {
 			tx->fec_m[0][i] = wgt_fec_parity(i, p, WGT_FEC_MISS_BUSY * 65536 / 1000);
-			tx->fec_m[1][i] = wgt_fec_parity(i, p, WGT_FEC_MISS_IDLE * 65536 / 1000);
+			/* the estimate of a sparse flow is coarse: allow for some more */
+			tx->fec_m[1][i] = wgt_fec_parity(i, p + p / 4 + 65536 / 200, WGT_FEC_MISS_IDLE * 65536 / 1000);
 		}
 	}
 	return tx->fec_m[!!tx->limited][k];

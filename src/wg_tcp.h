@@ -222,7 +222,7 @@ struct wgt_cc {
 	u32 delivered, dtime;			/* peer's rx byte counter / clock */
 	u32 tn_acked, tx_acked, sent_acked;	/* newest packet known to have arrived */
 	u32 round, round_end;
-	u32 r_low, r_samples, r_bw;		/* this round: lowest queueing delay, ..., best rate */
+	u32 r_low, r_samples, r_bw, r_bw_prev;	/* this round: lowest queueing delay, ..., best rate */
 	u32 queue_rounds;
 
 	struct minmax bw;			/* KB/s */
@@ -234,7 +234,7 @@ struct wgt_cc {
 	bool foreign_known;			/* ... has been examined in this phase */
 	u32 test_at;
 	bool capped;				/* running at a known rate limit */
-	u32 cap_at;
+	u32 cap_at, cap_us;
 	u32 gain_up, bw_before;
 	u32 ph_at, ph_low;			/* phase start, lowest queueing delay in it */
 	u32 ph_n, ph_tx, ph_q;			/* first packet sent in DRAIN and the queue it met */
