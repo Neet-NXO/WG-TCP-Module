@@ -97,6 +97,10 @@ def topology():
             ns(n, f"nft 'add table inet q; add chain inet q f {{ type filter hook forward priority 0; }}; "
                   f"add rule inet q f meta l4proto udp limit rate over {int(sc['udp_police'] * 125)} kbytes/second "
                   f"burst 128 kbytes drop'")
+    if sc.get("police"):  # rate limit on everything, tail dropped
+        for n in ("r1", "r2"):
+            ns(n, f"nft 'add table inet q; add chain inet q f {{ type filter hook forward priority 0; }}; "
+                  f"add rule inet q f limit rate over {int(sc['police'] * 125)} kbytes/second burst 128 kbytes drop'")
     if sc.get("udp_block"):
         ns("r2", "nft 'add table inet q; add chain inet q f { type filter hook forward priority 0; }; "
                  "add rule inet q f meta l4proto udp drop'")
@@ -222,6 +226,21 @@ def bulk(src, dst, secs, streams=1, port=5201):
             "wire_ratio": w[d]["bytes"] / max(rx["bytes"], 1), "wire": w, "lat": lat}
 
 
+def wl_share():
+    """Tunnel bulk against one plain TCP flow next to it; 1.0 is an equal split."""
+    srv = bg("s", "iperf3 -s -1 -p 5400 -B 10.3.0.1")
+    time.sleep(0.2)
+    cl = bg("c", f"iperf3 -c 10.3.0.1 -p 5400 -R -J -t {T + 6}")
+    time.sleep(3)
+    r = bulk("s", "c", T)
+    out = json.loads(cl.communicate()[0])
+    srv.kill()
+    other = [i["sum"]["bits_per_second"] / 1e6 for i in out["intervals"][3:3 + T]]
+    r = {"tunnel": r["mbps"], "other": sum(other) / len(other)}
+    r["ratio"] = r["tunnel"] / max(r["other"], 0.01)
+    return r
+
+
 def wl_fetch():
     """Short transfers: completion time of 1 MB and 20 MB downloads, three each."""
     r = {}
@@ -284,7 +303,7 @@ def stats():
 
 T = case.get("secs", 15)
 WL = {
-    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp, "fetch": wl_fetch,
+    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp, "fetch": wl_fetch, "share": wl_share,
     "down": lambda: bulk("s", "c", T), "up": lambda: bulk("c", "s", T),
     "down4": lambda: bulk("s", "c", T, 4), "up4": lambda: bulk("c", "s", T, 4),
 }

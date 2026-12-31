@@ -93,6 +93,7 @@ COLS = [
     ("4x Mb/s", lambda r: g(r, "down4", "mbps"), "{:.1f}"),
     ("1M s", lambda r: g(r, "fetch", "1M"), "{:.2f}"),
     ("20M s", lambda r: g(r, "fetch", "20M"), "{:.2f}"),
+    ("share", lambda r: g(r, "share", "ratio"), "{:.2f}"),
     ("rr loss%", lambda r: g(r, "rr", "loss_pct"), "{:.2f}"),
     ("rr p50/p99 ms", lambda r: (g(r, "rr", "p50"), g(r, "rr", "p99")), None),
     ("cbr loss%", lambda r: g(r, "udp", "loss_pct"), "{:.2f}"),

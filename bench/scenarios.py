@@ -23,6 +23,9 @@ SCENARIOS = {
     # -- congestion, no random loss: must stay stable and not melt down
     "shallow":   dict(rate=50, rtt=40, buf_ms=10),
     "bloat":     dict(rate=20, rtt=40, buf_ms=500),
+    # token bucket without a queue in front of a fast link: loss without delay
+    "policer":   dict(rate=500, rtt=40, police=50),
+    "policer1":  dict(rate=500, rtt=40, police=50, loss=1),
     # -- CPU cost: no link emulation, real clock; run with -j 1
     "cpu":       dict(rate=0, rtt=0, realtime=1),
     # -- carrier treatment of UDP

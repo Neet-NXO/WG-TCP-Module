@@ -2,10 +2,12 @@
 # SPDX-License-Identifier: GPL-2.0
 """Run the functional tests in UML guests.
 
-  tests/run.py [--debug] [--jobs N] [test ...]
+  tests/run.py [--debug | --smp] [--jobs N] [test ...]
 
 --debug uses a kernel with KASAN, lockdep, debug objects and kmemleak
 (linux-<version>-debug, see bench/uml-debug.config).
+--smp runs an x86 kernel with KASAN, lockdep and preemption on 4 emulated CPUs in
+QEMU ($WGT_BENCH_HOME/x86/linux-<version>, see bench/x86-debug.config).
 """
 import argparse, concurrent.futures as cf, json, os, re, subprocess, sys, tempfile
 
@@ -16,15 +18,22 @@ import bench  # noqa: E402
 
 
 def run(names, a, work, idx):
-    kdir = bench.KDIR + ("-debug" if a.debug else "")
-    mod = os.path.join(HERE, "..", "src", "build-dbg" if a.debug else "build-uml", "wg_tcp.ko")
+    kdir = bench.HOME + "/x86/" + os.path.basename(bench.KDIR) if a.smp else bench.KDIR + ("-debug" if a.debug else "")
+    mod = os.path.join(HERE, "..", "src", "build-smp" if a.smp else "build-dbg" if a.debug else "build-uml", "wg_tcp.ko")
     path = f"{work}/t{idx}.json"
     json.dump(dict(kdir=kdir, tc=bench.TC, module=os.path.abspath(mod), only=names, out=path + ".out",
                    probe=os.path.abspath(BENCH + "/tools/owdprobe")), open(path, "w"))
-    cmd = [kdir + "/linux", "mem=3000M" if a.debug else "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/", "rw",
-           f"init={BENCH}/guest.sh", f"wgt_case={path}", f"wgt_dir={os.path.abspath(BENCH)}",
-           f"wgt_script={HERE}/functional.py", "con=null", "con0=null,fd:1", "quiet", "panic=-1", "panic_on_oops=1",
+    args = ["rw", f"init={BENCH}/guest.sh", f"wgt_case={path}", f"wgt_dir={os.path.abspath(BENCH)}",
+            f"wgt_script={HERE}/functional.py", "panic=-1", "panic_on_oops=1"]
+    uml = [kdir + "/linux", "mem=3000M" if a.debug else "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/",
+           *args, "con=null", "con0=null,fd:1", "quiet",
            "time-travel" if a.debug else "time-travel=inf-cpu", f"umid=wgt-test-{os.getpid()}-{idx}"]
+    qemu = ["qemu-system-x86_64", "-machine", "q35", "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "4",
+            "-m", "3000", "-nographic", "-no-reboot", "-kernel", kdir + "/arch/x86/boot/bzImage",
+            "-virtfs", "local,path=/,mount_tag=root,security_model=none",
+            "-append", " ".join(["console=ttyS0", "root=root", "rootfstype=9p",
+                                 "rootflags=trans=virtio,version=9p2000.L,msize=262144", "mitigations=off", *args])]
+    cmd = qemu if a.smp else uml
     with open(f"{work}/t{idx}.con", "w") as con:
         try:
             subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=con, stderr=con, timeout=a.timeout,
@@ -40,6 +49,7 @@ def run(names, a, work, idx):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--debug", action="store_true")
+    ap.add_argument("--smp", action="store_true")
     ap.add_argument("--jobs", type=int, default=os.cpu_count())
     ap.add_argument("--timeout", type=int, default=1500)
     ap.add_argument("--work")
