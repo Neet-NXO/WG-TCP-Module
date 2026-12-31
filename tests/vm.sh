@@ -33,6 +33,7 @@ mkinitrd() {	# kver outfile
 	done | sort -u | while read -r f; do
 		install -D "$f" "$d/lib/modules/$1/${f#*"/lib/modules/$1/"}"
 	done
+	mkdir -p "$d/lib/modules/$1"
 	cp "$ROOT/lib/modules/$1"/modules.{order,builtin,builtin.modinfo} "$d/lib/modules/$1/" 2>/dev/null || true
 	depmod -b "$d" "$1"
 	cp "$HERE/../src/build-${1%-generic}/wg_tcp.ko" "$d/wg_tcp.ko"
@@ -43,15 +44,15 @@ mkinitrd() {	# kver outfile
 
 boot() {	# role kver netdev
 	local kernel=$ROOT/boot/vmlinuz-$2
-	timeout "${WGT_VM_TIMEOUT:-420}" qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp 2 -m 1024 \
+	timeout "${WGT_VM_TIMEOUT:-420}" qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp "${WGT_VM_CPUS:-2}" -m 1024 \
 		-nographic -no-reboot -kernel "$kernel" -initrd "$WORK/initrd-$2" \
 		-append "console=ttyS0 quiet panic=-1 oops=panic role=$1 loss=$LOSS delay=$DELAY mitigations=off" \
 		-netdev "$3" -device "virtio-net-pci,netdev=n0,mac=52:54:00:00:00:0$([ "$1" = server ] && echo 1 || echo 2)" \
 		>"$WORK/$1.log" 2>&1 </dev/null
 }
 
-modprobe -d "$ROOT" -S "$KS" --show-depends wireguard >/dev/null 2>&1 || depmod -b "$ROOT" "$KS"
-modprobe -d "$ROOT" -S "$KC" --show-depends wireguard >/dev/null 2>&1 || depmod -b "$ROOT" "$KC"
+modprobe -d "$ROOT" -S "$KS" --show-depends wireguard >/dev/null 2>&1 || depmod -b "$ROOT" "$KS" || true
+modprobe -d "$ROOT" -S "$KC" --show-depends wireguard >/dev/null 2>&1 || depmod -b "$ROOT" "$KC" || true
 mkinitrd "$KS" "$WORK/initrd-$KS"
 [ "$KS" = "$KC" ] || mkinitrd "$KC" "$WORK/initrd-$KC"
 boot server "$KS" "socket,id=n0,listen=127.0.0.1:$PORT" &
@@ -60,5 +61,5 @@ boot client "$KC" "socket,id=n0,connect=127.0.0.1:$PORT" || true
 kill %1 2>/dev/null || true
 wait 2>/dev/null || true
 grep -aE "^@" "$WORK/client.log" | sed 's/^@//'
-grep -aE "BUG|WARNING:|Oops|RIP:|Call Trace" "$WORK"/{client,server}.log && { echo "FAIL: kernel complaints, see $WORK"; exit 1; }
+grep -aE "BUG|WARNING:|Oops|RIP:|Call Trace|KASAN:|suspicious RCU|possible circular|inconsistent lock" "$WORK"/{client,server}.log && { echo "FAIL: kernel complaints, see $WORK"; exit 1; }
 grep -qa "^@RESULT ok" "$WORK/client.log" || { echo "FAIL, logs in $WORK"; tail -30 "$WORK/client.log"; exit 1; }

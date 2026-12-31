@@ -50,6 +50,20 @@ ok=
 for i in $(seq 30); do ping -c1 -W1 10.9.0.1 >/dev/null 2>&1 && { ok=1; break; }; done
 [ $ok ] || { say "RESULT no recovery after reload"; cat /proc/net/wg_tcp; poweroff -f; }
 say "reload ok, back after $i attempts"
+# stress: many flows both ways while the module comes and goes
+for round in 1 2 3; do
+	/usr/bin/iperf3 -c 10.9.0.1 -t 20 -P 4 --bidir >/dev/null 2>&1 &
+	sleep 6
+	rmmod wg_tcp; sleep 0.$round; insmod /wg_tcp.ko
+	sleep 3
+	kill %1 2>/dev/null; wait
+	ok=
+	for i in $(seq 30); do ping -c1 -W1 10.9.0.1 >/dev/null 2>&1 && { ok=1; break; }; done
+	[ $ok ] || { say "RESULT no recovery in stress round $round"; cat /proc/net/wg_tcp; poweroff -f; }
+	say "stress round $round: back after $i attempts"
+done
+dmesg | grep -E "BUG|WARNING:|Oops|KASAN|suspicious|possible (circular|recursive|irq)|inconsistent lock" | head | while read -r l; do say "KERNEL $l"; bad=1; done
+dmesg | grep -qE "BUG|WARNING:|Oops|KASAN|suspicious RCU|possible (circular|recursive|irq)|inconsistent lock" && { say "RESULT kernel complained"; dmesg | tail -80; poweroff -f; }
 dmesg | grep -iE "wg_tcp" | while read -r l; do say "$l"; done
 say "RESULT ok"
 poweroff -f
