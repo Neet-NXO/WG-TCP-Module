@@ -1,0 +1,417 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+/*
+ * wg_tcp - carry WireGuard's UDP packets in a TCP-shaped, loss-repairing flow.
+ */
+#ifndef _WG_TCP_H
+#define _WG_TCP_H
+
+#include <linux/kernel.h>
+#include <linux/module.h>
+#include <linux/skbuff.h>
+#include <linux/netfilter.h>
+#include <linux/ip.h>
+#include <linux/ipv6.h>
+#include <linux/tcp.h>
+#include <linux/udp.h>
+#include <linux/win_minmax.h>
+#include <net/dst.h>
+#include <net/ip.h>
+#include <net/ipv6.h>
+#include <net/net_namespace.h>
+#include <net/tcp.h>
+#include "compat.h"
+
+#undef pr_fmt
+#define pr_fmt(fmt) "wg_tcp: " fmt
+
+#define WGT_VERSION	"0.1.0"
+#define WGT_PROTO	1
+
+/* ---- wire format ------------------------------------------------------- */
+
+/*
+ * Follows the 20 byte TCP header. For DATA the last 4 bytes stand in for the
+ * first word of the WireGuard message (type + 3 zero bytes), so the cost over
+ * the original message is only 8 bytes: with IPv4 the default WireGuard MTU of
+ * 1420 still makes exactly 1500 byte packets.
+ */
+struct wgt_hdr {
+	u8 kt;		/* WGT_K_*, DATA includes the WireGuard message type */
+	u8 a;		/* DATA: position in FEC group or WGT_NOGRP; PARITY: row */
+	u8 b;		/* DATA: flags; PARITY: group size */
+	u8 tn[3];	/* transmission number, unique per packet on the wire */
+	u8 dn[3];	/* DATA: data number; PARITY: data number of group start */
+	u8 c[3];	/* DATA: sender's srtt / 8us; PARITY: coded {type, len} */
+} __packed;
+
+#define WGT_HLEN	((int)sizeof(struct wgt_hdr))
+#define WGT_TYPELEN	4	/* first word of a WireGuard message */
+
+#define WGT_K_DATA	0xd0	/* | message type 1..4 */
+#define WGT_K_PARITY	0xe0
+#define WGT_K_ACK	0xa0
+#define WGT_K_HELLO	0xc0
+#define WGT_K_FWD	0xf0
+#define WGT_IS_DATA(kt)	((kt) > WGT_K_DATA && (kt) <= (WGT_K_DATA | 4))
+
+#define WGT_NOGRP	0xff
+#define WGT_F_RETX	0x01
+
+struct wgt_ack {
+	__be32 tn_max;		/* highest tn seen */
+	__be32 pkts;		/* cumulative packets received (tn space) */
+	__be32 bytes;		/* cumulative payload bytes received */
+	__be32 rx_us;		/* receiver clock when tn_max arrived */
+	__be32 delay_us;	/* time from then to this ack */
+	__be32 dn_next;		/* everything before was received or given up */
+	__be32 fixed;		/* cumulative packets repaired by FEC */
+	__be32 lost;		/* cumulative packets given up */
+	__be16 reserved;
+	__be16 n;
+	struct wgt_range { __be32 dn; __be16 len; } __packed r[];
+} __packed;
+
+#define WGT_MAX_RANGES	128
+
+struct wgt_hello {
+	u8 version;
+	u8 flags;
+	__be16 mss;
+	__be32 cid;		/* connection id, detects a restarted peer */
+	__be32 ts;		/* sender clock, echoed for an RTT sample */
+	__be32 ts_echo;
+} __packed;
+
+#define WGT_H_SEEN	0x01	/* I have your HELLO; ts_echo is valid */
+
+struct wgt_fwd {
+	__be32 dn_una;		/* oldest data still available for repair */
+} __packed;
+
+/* ---- helpers ------------------------------------------------------------ */
+
+static inline void put24(u8 *p, u32 v)
+{
+	p[0] = v >> 16;
+	p[1] = v >> 8;
+	p[2] = v;
+}
+
+static inline u32 get24(const u8 *p)
+{
+	return p[0] << 16 | p[1] << 8 | p[2];
+}
+
+/* recover the full number closest to ref */
+static inline u32 expand24(u32 ref, u32 v)
+{
+	s32 d = (s32)((v - ref) << 8) >> 8;
+
+	return ref + d;
+}
+
+static inline bool seq_lt(u32 a, u32 b)
+{
+	return (s32)(a - b) < 0;
+}
+
+static inline u32 now_us(void)
+{
+	return div_u64(ktime_get_ns(), NSEC_PER_USEC);
+}
+
+/* ---- FEC ---------------------------------------------------------------- */
+
+#define WGT_KMAX	32
+#define WGT_MMAX	12
+
+void wgt_gf_init(void);
+void wgt_gf_muladd(u8 *dst, const u8 *src, u8 c, unsigned int len);
+u8 wgt_gf_coef(unsigned int row, unsigned int col);
+int wgt_gf_invert(u8 m[WGT_MMAX][WGT_MMAX], u8 inv[WGT_MMAX][WGT_MMAX], int n);
+
+/* ---- flow ---------------------------------------------------------------- */
+
+struct wgt_key {
+	union nf_inet_addr laddr, raddr;
+	__be16 lport, rport;
+	u8 family;
+};
+
+enum { WGT_SYN = 1, WGT_ESTAB, WGT_UDP, WGT_DEAD };
+
+struct wgt_stats {
+	u64 tx_data, tx_parity, tx_retx, tx_ack, tx_bytes;
+	u64 rx_data, rx_parity, rx_ack, rx_bytes;
+	u64 rx_dup, rx_held, rx_fixed, rx_retx, rx_lost, rx_late;
+	u64 q_drop, connects, resets, tlp;
+};
+
+struct wgt_txslot {
+	struct sk_buff *skb;	/* message without its type word */
+	u32 t_tx;		/* last transmission */
+	u8 type;
+	u8 nretx;
+	bool queued;		/* sits in the retransmit fifo */
+};
+
+struct wgt_tnrec {
+	u32 t_tx;
+	u32 delivered;		/* cc.delivered when sent */
+	u32 dtime;		/* cc.dtime when sent */
+	u32 sent;		/* cumulative bytes including this packet */
+	bool app_limited;
+};
+
+struct wgt_cc {
+	u32 srtt, rttvar, min_rtt, min_rtt_at;	/* us */
+	u32 delivered, dtime;			/* peer's rx byte counter / clock */
+	u32 tn_acked, pkts_acked;
+	u32 sent_acked;				/* rec.sent of tn_acked */
+	u32 round, round_end;
+	bool round_start;
+	struct minmax bw;			/* KB/s */
+	u32 full_bw;
+	u8 full_cnt;
+	u8 mode;
+	u8 cycle;
+	u32 cycle_at;
+	u32 probe_rtt_done;
+	u64 rate;				/* pacing, bytes/s, 0 = unpaced */
+	u32 cwnd;				/* bytes */
+	/* loss estimator, 1/65536 */
+	u32 loss, loss_max;
+	u32 l_tn, l_pkts;
+};
+
+#define WGT_FQ_BUCKETS	64
+
+struct wgt_fq;
+
+struct wgt_tx {
+	spinlock_t lock;
+	u32 iss, snd_nxt;
+	u32 tn, dn, una;
+	u32 cap;
+	struct wgt_txslot *slot;
+	struct wgt_tnrec *rec;
+	u32 *rtxq;
+	u32 rtx_head, rtx_tail;
+	u32 sent;			/* cumulative bytes */
+
+	struct dst_entry *dst;
+	u32 dst_cookie;
+	u32 mark, priority;
+	u16 ipid;
+
+	struct sk_buff_head synq;	/* waiting for the TCP handshake */
+	struct sk_buff_head parq;	/* parity waiting for the pacer */
+	struct wgt_fq *fq;
+	u64 pace_ns;			/* earliest next paced transmission */
+	struct hrtimer timer;
+	u64 timer_at;			/* 0: not armed */
+
+	u32 t_last;			/* last DATA/PARITY transmission */
+	u32 t_unacked;			/* first transmission since last ack */
+	bool unacked;
+	u8 tlp_cnt;
+
+	/* FEC encoder */
+	u8 *par[WGT_MMAX];
+	u8 par_hdr[WGT_MMAX][3];
+	u32 grp_base;
+	u8 grp_n, grp_k, grp_m;
+	u16 grp_len;
+	u32 t_grp;			/* last packet added */
+	u32 par_size;
+	u32 pps_us;			/* smoothed data packet spacing */
+	u32 t_data;
+
+	struct wgt_cc cc;
+};
+
+enum { WGT_S_FREE, WGT_S_MISSING, WGT_S_HELD, WGT_S_DONE, WGT_S_GAVEUP };
+
+#define WGT_NIL		0xffff
+
+struct wgt_rxslot {
+	struct sk_buff *skb;
+	u32 t_miss, t_nack;
+	u16 prev, next;		/* missing list, by slot index */
+	u8 state, nacks;
+};
+
+struct wgt_grp {
+	u32 base;
+	u32 t_first;
+	u32 got;		/* data bitmap */
+	u16 pgot;		/* parity bitmap */
+	u8 k;			/* 0: not known yet */
+	bool used, done;
+	u16 plen;
+	u16 len[WGT_KMAX];
+	u8 type[WGT_KMAX];
+	u8 *sym[WGT_KMAX];
+	u8 *par[WGT_MMAX];
+	u8 phdr[WGT_MMAX][3];
+};
+
+#define WGT_GRPS	32
+
+struct wgt_rx {
+	spinlock_t lock;
+	u32 rcv_nxt;		/* TCP level, written under lock, read anywhere */
+	u32 tn_max, t_tn_max;
+	u32 pkts, bytes;
+	u32 next;		/* next dn to deliver */
+	u32 high;		/* one past the highest dn seen */
+	u32 cap;
+	struct wgt_rxslot *slot;
+	u16 miss_head, miss_tail;
+	u32 nmiss;
+	u32 nheld;
+	u32 ack_pending;
+	u32 t_ack;		/* first unacknowledged arrival */
+	u32 reo;		/* observed reordering, us */
+	u32 rtt;		/* peer supplied srtt, us */
+	u32 fixed, lost;
+	struct sk_buff_head ready;
+	bool draining;
+	struct hrtimer timer;
+	u64 timer_at;
+	struct wgt_grp *grp;
+	u32 t_fec;		/* last parity arrival */
+	u32 fec_lag;		/* how long a hole waits for its parity, us */
+	bool fec_on;
+	bool grown;
+};
+
+struct wgt_flow {
+	struct hlist_node node;
+	struct wgt_key key;
+	struct net *net;
+	refcount_t refs;
+	struct rcu_head rcu;
+	struct work_struct work;
+	struct work_struct kill;
+	struct timer_list maint;
+	unsigned long flags;
+
+	u8 state;
+	bool pass_udp;		/* WG keeps using UDP until TCP is up */
+	bool passive;
+	u8 syn_tries;
+	u32 t_syn;
+	unsigned long last_tx, last_rx, rst_at, estab_at;
+	u32 cid, peer_cid;
+	bool hello_seen, hello_acked;
+	u8 hello_tries;
+	u32 peer_ts;
+	u16 mss;		/* usable TCP payload on this path */
+	void *wg;		/* identity of the owning wg_device, never dereferenced */
+
+	struct wgt_tx tx;
+	struct wgt_rx rx;
+	struct wgt_stats st;
+};
+
+#define WGT_FL_GROW_TX	0
+#define WGT_FL_GROW_RX	1
+#define WGT_FL_MTU	2
+
+struct wgt_skb_cb {
+	union {		/* keeps codel happy with the first field */
+		u32 enq_us;
+		u32 ifindex;
+	};
+	u8 type;
+};
+#define WGT_CB(skb) ((struct wgt_skb_cb *)(skb)->cb)
+
+/* params */
+extern bool wgt_p_arq, wgt_p_ordered, wgt_p_pace, wgt_p_auto_mtu;
+extern int wgt_p_fec, wgt_p_fec_k, wgt_p_fec_flush_us, wgt_p_hold_ms, wgt_p_fastpass,
+	   wgt_p_idle_s, wgt_p_window;
+extern struct workqueue_struct *wgt_wq;
+
+/* main.c */
+struct wgt_net {
+	int enabled;
+	struct ctl_table_header *ctl;
+};
+struct wgt_net *wgt_pernet(struct net *net);
+void *wgt_sock_wg(const struct sock *sk);
+bool wgt_port_is_wg(struct net *net, const struct wgt_key *k, struct net_device *dev, void **wg);
+void wgt_clamp_mtu(void *wg, u16 mss);
+
+/* flow.c */
+extern struct hlist_head wgt_table[];
+extern spinlock_t wgt_table_lock;
+#define WGT_HASH_BITS 12
+struct wgt_flow *wgt_flow_find(struct net *net, const struct wgt_key *k);
+bool wgt_flow_sibling(struct net *net, const struct wgt_key *k);
+struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state);
+void wgt_flow_kill(struct wgt_flow *f, bool rst);
+void wgt_flow_kill_all(struct net *net);
+void wgt_flow_put(struct wgt_flow *f);
+int wgt_flow_connect(struct wgt_flow *f, struct sk_buff_head *out);
+void wgt_flow_established(struct wgt_flow *f, u32 rcv_nxt, struct sk_buff_head *out);
+bool wgt_flow_reset_transport(struct wgt_flow *f);
+struct wgt_flow *wgt_handshake_in(struct net *net, struct wgt_flow *f, const struct wgt_key *k,
+				  struct sk_buff *skb, const struct tcphdr *th, unsigned int plen);
+bool wgt_cookie_ok(struct net *net, const struct wgt_key *k, u32 isn);
+void wgt_hello_in(struct wgt_flow *f, const struct wgt_hello *h, struct sk_buff_head *out);
+extern atomic_t wgt_nflows;
+void wgt_flow_init(void);
+
+/* tx.c */
+unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type);
+void wgt_xmit_list(struct net *net, struct sk_buff_head *q);
+struct sk_buff *wgt_tcp_skb(struct net *net, const struct wgt_key *k, struct dst_entry *dst, u32 mark,
+			    u8 flags, u32 seq, u32 ack, const void *opt, int optlen, const void *data, int len);
+struct dst_entry *wgt_route(struct net *net, const struct wgt_key *k, u32 mark, int iif);
+struct dst_entry *wgt_tx_dst(struct wgt_flow *f);
+void wgt_tx_ctl(struct wgt_flow *f, u8 kind, const void *data, int len, struct sk_buff_head *out);
+void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out);
+void wgt_tx_ack_in(struct wgt_flow *f, const struct wgt_ack *a, unsigned int len, struct sk_buff_head *out);
+int wgt_tx_alloc(struct wgt_tx *tx);
+void wgt_tx_free(struct wgt_tx *tx);
+void wgt_tx_reset(struct wgt_tx *tx);
+void wgt_tx_grow(struct wgt_flow *f);
+void wgt_tx_init(struct wgt_flow *f);
+
+/* fq.c */
+struct wgt_fq *wgt_fq_new(gfp_t gfp);
+void wgt_fq_free(struct wgt_fq *q);
+u32 wgt_fq_purge(struct wgt_fq *q);
+unsigned int wgt_fq_len(const struct wgt_fq *q);
+u32 wgt_fq_enqueue(struct wgt_fq *q, struct sk_buff *skb, u32 limit);
+struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 target_us, u64 *drops);
+
+/* cc.c */
+void wgt_cc_init(struct wgt_cc *cc);
+void wgt_cc_rtt(struct wgt_cc *cc, u32 rtt, u32 now);
+void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *rec, u32 tn, u32 bytes, u32 pkts, u32 rx_us,
+		u32 inflight, u32 now);
+const char *wgt_cc_mode(const struct wgt_cc *cc);
+
+/* rx.c */
+unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_inline);
+void wgt_reinject(struct net *net, struct sk_buff *skb);
+int wgt_rx_alloc(struct wgt_rx *rx);
+void wgt_rx_free(struct wgt_rx *rx);
+void wgt_rx_reset(struct wgt_rx *rx);
+void wgt_rx_grow(struct wgt_flow *f);
+void wgt_rx_init(struct wgt_flow *f);
+void wgt_learn_okfn(const struct sk_buff *skb, const struct nf_hook_state *state);
+
+/* proc.c */
+int wgt_proc_init(struct net *net);
+void wgt_proc_exit(struct net *net);
+
+static inline u32 wgt_rate_pkt(const struct wgt_flow *f, u32 plen)
+{
+	return plen + 20 + 14 + (f->key.family == NFPROTO_IPV6 ? 40 : 20);
+}
+
+#endif

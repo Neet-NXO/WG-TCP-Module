@@ -1,0 +1,11 @@
+src/build-*/
+bench/tools/owdprobe
+__pycache__/
+*.pcap
+*.ko
+*.o
+*.mod
+*.mod.c
+*.cmd
+Module.symvers
+modules.order
