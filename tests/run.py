@@ -19,8 +19,8 @@ import bench  # noqa: E402
 
 def run(names, a, work, idx):
     kdir = bench.HOME + "/x86/" + os.path.basename(bench.KDIR) if a.smp else bench.KDIR + ("-debug" if a.debug else "")
-    mod = os.path.join(HERE, "..", "src", "build-smp" if a.smp else "build-dbg" if a.debug else "build-uml", "wg_tcp.ko")
-    old = os.path.join(HERE, "..", "src", "build-uml-" + kdir.rsplit("linux-", 1)[1], "wg_tcp.ko")
+    mod = os.path.join(HERE, "..", "build", "smp" if a.smp else "dbg" if a.debug else "uml", "wg_tcp.ko")
+    old = os.path.join(HERE, "..", "build", "uml-" + kdir.rsplit("linux-", 1)[1], "wg_tcp.ko")
     if os.path.exists(old):     # another kernel chosen with WGT_BENCH_KVER
         mod = old
     path = f"{work}/t{idx}.json"
@@ -30,7 +30,7 @@ def run(names, a, work, idx):
             f"wgt_script={HERE}/functional.py", "panic=-1", "panic_on_oops=1"]
     uml = [kdir + "/linux", "mem=3000M" if a.debug else "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/",
            *args, "con=null", "con0=null,fd:1", "quiet",
-           "time-travel" if a.debug else "time-travel=inf-cpu", f"umid=wgt-test-{os.getpid()}-{idx}"]
+           *([] if "userspace_wireguard" in names else ["time-travel"] if a.debug else ["time-travel=inf-cpu"]), f"umid=wgt-test-{os.getpid()}-{idx}"]
     qemu = ["qemu-system-x86_64", "-machine", "q35", "-accel", "tcg,thread=multi", "-cpu", "max", "-smp", "4",
             "-m", "3000", "-nographic", "-no-reboot", "-kernel", kdir + "/arch/x86/boot/bzImage",
             "-virtfs", "local,path=/,mount_tag=root,security_model=none",
@@ -63,10 +63,14 @@ def main():
         names = [n for n in names if n in a.tests]
     work = a.work or tempfile.mkdtemp(prefix="wgt-test-")
     os.makedirs(work, exist_ok=True)
+    # Go's scheduler spins, which never ends on an infinitely fast CPU: give it a guest of its own
+    spin = [n for n in names if n == "userspace_wireguard"]
+    names = [n for n in names if n not in spin]
     jobs = min(a.jobs, len(names))
+    groups = [names[i::jobs] for i in range(jobs)] + ([spin] if spin else [])
     fail = 0
-    with cf.ThreadPoolExecutor(jobs) as ex:
-        for log in ex.map(lambda i: run(names[i::jobs], a, work, i), range(jobs)):
+    with cf.ThreadPoolExecutor(a.jobs) as ex:
+        for log in ex.map(lambda i: run(groups[i], a, work, i), range(len(groups))):
             print(log, end="")
             fail += len(re.findall(r"^FAIL", log, re.M))
     print(f"{'FAILED: ' + str(fail) if fail else 'all passed'} (logs: {work})")

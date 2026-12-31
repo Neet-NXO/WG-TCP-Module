@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-2.0
+obj-m := wg_tcp.o
+wg_tcp-y := main.o flow.o tx.o rx.o fq.o cc.o fec.o proc.o
+ccflags-y += -Wall

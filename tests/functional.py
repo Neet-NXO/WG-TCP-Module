@@ -431,6 +431,43 @@ def raw_socket(n):
 
 
 @test
+def userspace_wireguard():
+    """wireguard-go has no kernel identity; the port has to be named. It also uses UDP GSO."""
+    if not sh("which wireguard-go", check=False).strip():
+        return print("   skipped, wireguard-go not installed")
+    n = Net()
+    for x in "crs":
+        sh(f"ip netns del {x}")
+    sh("rmmod wg_tcp")
+    insmod(ports=51820)
+    sh(f"insmod {KD}/drivers/net/tun.ko", check=False)
+    sh("mkdir -p /dev/net; [ -e /dev/net/tun ] || mknod /dev/net/tun c 10 200", check=False)
+    n = Net()
+    for x, me, peer, extra in (("c", 1, "s", "endpoint 10.3.0.1:51820"), ("s", 2, "c", "listen")):
+        ns(x, "ip link del wg0")
+        bg(x, f"env WG_I_PREFER_BUGGY_USERSPACE_TO_POLISHED_KMOD=1 wireguard-go -f ug{x} >/dev/null")
+        for _ in range(50):
+            time.sleep(0.1)
+            if "ug" + x in ns(x, "wg show interfaces", check=False):
+                break
+        ns(x, f"wg set ug{x} {'listen-port 51820' if x == 's' else ''} private-key /run/{x}.key peer {n.pub[peer]} "
+              f"allowed-ips 10.9.0.0/24 {extra if x == 'c' else ''}")
+        ns(x, f"ip addr add 10.9.0.{me}/24 dev ug{x}")
+        ns(x, f"ip link set ug{x} mtu 1420 up")
+    n.up()
+    n.netem(10, 3)
+    n.transfer(8)
+    n.transfer(8, src="c", dst="s", port=9001)
+    n.expect_tcp()
+    assert n.wire()[0] == 0
+    sh("pkill wireguard-go", check=False)
+    for x in "crs":
+        sh(f"ip netns del {x}", check=False)
+    sh("rmmod wg_tcp")
+    insmod()
+
+
+@test
 def syn_flood_keeps_no_state():
     n = Net()
     k = raw_socket("r")

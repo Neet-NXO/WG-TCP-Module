@@ -1,4 +1,4 @@
-src/build-*/
+/build/
 bench/tools/owdprobe
 __pycache__/
 *.pcap
@@ -9,3 +9,5 @@ __pycache__/
 *.cmd
 Module.symvers
 modules.order
+
+.*.cmd

@@ -1,24 +1,14 @@
 # SPDX-License-Identifier: GPL-2.0
-ifneq ($(KERNELRELEASE),)
-
-obj-m := wg_tcp.o
-wg_tcp-y := main.o flow.o tx.o rx.o fq.o cc.o fec.o proc.o
-ccflags-y += -Wall
-
-else
-
+# Front end only, see Kbuild. (DKMS sets KERNELRELEASE, so it cannot tell the two apart.)
 KDIR ?= /lib/modules/$(shell uname -r)/build
-KVARGS ?=
+KBUILD := $(MAKE) -C $(KDIR) M=$(CURDIR) KERNELRELEASE=
 
+.PHONY: all modules clean modules_install
 all: modules
 
 modules clean:
-	$(MAKE) -C $(KDIR) M=$(CURDIR) $(KVARGS) $@
+	$(KBUILD) $@
 
 modules_install:
-	$(MAKE) -C $(KDIR) M=$(CURDIR) $(KVARGS) modules_install
+	$(KBUILD) modules_install
 	depmod -a
-
-.PHONY: all modules clean modules_install
-
-endif

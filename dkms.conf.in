@@ -1,0 +1,8 @@
+PACKAGE_NAME="wg-tcp"
+PACKAGE_VERSION="@VERSION@"
+BUILT_MODULE_NAME[0]="wg_tcp"
+BUILT_MODULE_LOCATION[0]="src"
+DEST_MODULE_LOCATION[0]="/updates/dkms"
+MAKE[0]="make -C src KDIR=${kernel_source_dir}"
+CLEAN="make -C src KDIR=${kernel_source_dir} clean"
+AUTOINSTALL="yes"

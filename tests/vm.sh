@@ -6,7 +6,7 @@
 #   tests/vm.sh <kver-server> <kver-client> [loss%] [delay-ms] [module parameters]
 #
 # Kernels are looked up as $ROOT/boot/vmlinuz-<kver>, $ROOT/lib/modules/<kver>;
-# the module as src/build-<kver without -generic>/wg_tcp.ko.
+# the module as build/<kver without -generic>/wg_tcp.ko.
 set -euo pipefail
 KS=$1 KC=$2 LOSS=${3:-3} DELAY=${4:-20} OPTS=${5:-}
 ROOT=${WGT_VM_ROOT:-/opt/kbuild/ubuntu}
@@ -36,7 +36,7 @@ mkinitrd() {	# kver outfile
 	mkdir -p "$d/lib/modules/$1"
 	cp "$ROOT/lib/modules/$1"/modules.{order,builtin,builtin.modinfo} "$d/lib/modules/$1/" 2>/dev/null || true
 	depmod -b "$d" "$1"
-	cp "$HERE/../src/build-${1%-generic}/wg_tcp.ko" "$d/wg_tcp.ko"
+	cp "$HERE/../build/${1%-generic}/wg_tcp.ko" "$d/wg_tcp.ko"
 	cp "$HERE/vm-init.sh" "$d/init"
 	chmod +x "$d/init"
 	(cd "$d" && find . | cpio -o -H newc --quiet | gzip -1) >"$2"
