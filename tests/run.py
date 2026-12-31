@@ -20,6 +20,9 @@ import bench  # noqa: E402
 def run(names, a, work, idx):
     kdir = bench.HOME + "/x86/" + os.path.basename(bench.KDIR) if a.smp else bench.KDIR + ("-debug" if a.debug else "")
     mod = os.path.join(HERE, "..", "src", "build-smp" if a.smp else "build-dbg" if a.debug else "build-uml", "wg_tcp.ko")
+    old = os.path.join(HERE, "..", "src", "build-uml-" + kdir.rsplit("linux-", 1)[1], "wg_tcp.ko")
+    if os.path.exists(old):     # another kernel chosen with WGT_BENCH_KVER
+        mod = old
     path = f"{work}/t{idx}.json"
     json.dump(dict(kdir=kdir, tc=bench.TC, module=os.path.abspath(mod), only=names, out=path + ".out",
                    probe=os.path.abspath(BENCH + "/tools/owdprobe")), open(path, "w"))

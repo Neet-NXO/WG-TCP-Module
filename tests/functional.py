@@ -545,7 +545,7 @@ def namespace_teardown():
 def main():
     for i in range(3):
         for f in ("lib/crypto/libcryptoutils", "lib/crypto/libchacha", "lib/crypto/libpoly1305",
-                  "lib/crypto/libchacha20poly1305", "lib/crypto/libcurve25519", "net/ipv4/udp_tunnel",
+                  "lib/crypto/libchacha20poly1305", "lib/crypto/libcurve25519-generic", "lib/crypto/libcurve25519", "net/ipv4/udp_tunnel",
                   "net/ipv6/ip6_udp_tunnel", "drivers/net/wireguard/wireguard"):
             sh(f"insmod {KD}/{f}.ko", check=False)
     insmod(**case.get("params", {}))

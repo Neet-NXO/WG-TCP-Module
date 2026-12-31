@@ -17,6 +17,8 @@ HOME = os.environ.get("WGT_BENCH_HOME", "/opt/kbuild")
 KDIR = f"{HOME}/linux-{os.environ.get('WGT_BENCH_KVER', '6.18.71')}"
 TC = f"{HOME}/iproute2-{os.environ.get('WGT_BENCH_IPROUTE2', '6.18.0')}/tc/tc"
 MOD = os.path.join(HERE, "..", "src", "build-uml", "wg_tcp.ko")
+if "WGT_BENCH_KVER" in os.environ:
+    MOD = os.path.join(HERE, "..", "src", "build-uml-" + os.environ["WGT_BENCH_KVER"], "wg_tcp.ko")
 
 
 def parse_variant(v):

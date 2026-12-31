@@ -7,7 +7,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 TAG=${1:-uml}
 KDIR=${2:-${WGT_BENCH_HOME:-/opt/kbuild}/linux-${WGT_BENCH_KVER:-6.18.71}}
 shift 2 2>/dev/null || shift $#
-[ "$TAG" = uml ] && set -- ARCH=um "$@"
+case $TAG in uml*) set -- ARCH=um "$@" ;; esac
 B=$HERE/../src/build-$TAG
 mkdir -p "$B"
 for f in "$HERE"/../src/*.[ch] "$HERE"/../src/Makefile; do
