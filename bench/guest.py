@@ -53,7 +53,8 @@ def topology():
     for n in "c r1 r2 s o".split():
         sh(f"ip netns add {n}")
         ns(n, "ip link set lo up")
-        ns(n, "sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1")
+        ns(n, "sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 "
+              "net.ipv6.conf.default.accept_dad=0 net.ipv6.conf.all.accept_dad=0")
         ns(n, "sysctl -qw net.ipv4.tcp_rmem='4096 131072 33554432' net.ipv4.tcp_wmem='4096 65536 33554432' "
               "net.ipv4.tcp_no_metrics_save=1")
         if sc.get("cc"):

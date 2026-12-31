@@ -271,7 +271,7 @@ static void wgt_hello_out(struct wgt_flow *f, struct sk_buff_head *out)
 {
 	struct wgt_hello h = {
 		.version = WGT_PROTO,
-		.flags = f->hello_seen ? WGT_H_SEEN : 0,
+		.flags = (f->hello_seen ? WGT_H_SEEN : 0) | (f->hello_acked ? 0 : WGT_H_WANT),
 		.mss = htons(f->mss),
 		.cid = htonl(f->cid),
 		.ts = htonl(now_us()),
@@ -342,10 +342,9 @@ void wgt_hello_in(struct wgt_flow *f, const struct wgt_hello *h, struct sk_buff_
 		if (h->ts_echo && rtt < 10 * USEC_PER_SEC)
 			wgt_cc_rtt(&f->tx.cc, rtt, now);
 	}
-	if (!f->hello_seen || !(h->flags & WGT_H_SEEN)) {
-		f->hello_seen = true;
+	f->hello_seen = true;
+	if (h->flags & WGT_H_WANT)
 		wgt_hello_out(f, out);
-	}
 }
 
 static void wgt_reply(struct net *net, const struct wgt_key *k, struct sk_buff *in, u8 flags, u32 seq, u32 ack,

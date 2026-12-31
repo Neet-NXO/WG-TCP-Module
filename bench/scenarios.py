@@ -28,6 +28,7 @@ SCENARIOS = {
     "udpblock":  dict(rate=100, rtt=40, udp_block=1),
     "firewall":  dict(rate=100, rtt=40, ct_strict=1, nat=1),
     # -- variants
+    "v6":        dict(rate=100, rtt=40, v6=1),
     "v6loss3":   dict(rate=100, rtt=50, loss=3, v6=1),
     "gw3":       dict(rate=100, rtt=50, loss=3, fwd=1),
     "gwclean":   dict(rate=100, rtt=50, fwd=1),

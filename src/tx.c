@@ -580,7 +580,7 @@ static u32 wgt_pto(const struct wgt_tx *tx)
 {
 	u32 rtt = tx->cc.srtt ?: 200 * USEC_PER_MSEC;
 
-	return (rtt + max(4 * tx->cc.rttvar, rtt / 8) + 12 * USEC_PER_MSEC) << min_t(u8, tx->tlp_cnt, 5);
+	return (rtt + max(4 * tx->cc.rttvar, rtt / 8) + 12 * USEC_PER_MSEC) << clamp(tx->tlp_cnt - 2, 0, 5);
 }
 
 static bool wgt_tx_pending(const struct wgt_tx *tx)
@@ -658,7 +658,7 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 			at = min_not_zero(at, now + (u64)(flush - idle) * NSEC_PER_USEC);
 		}
 	}
-	if (tx->una != tx->dn && wgt_p_arq && tx->tlp_cnt < 8) {
+	if (tx->una != tx->dn && wgt_p_arq && tx->tlp_cnt < 10) {
 		u32 idle = us - tx->t_last, pto = wgt_pto(tx);
 
 		if (idle >= pto) {	/* no feedback: resend the newest packet to get some */
@@ -667,6 +667,12 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 			skb = wgt_emit_retx(f, tx->dn - 1);
 			if (skb)
 				__skb_queue_tail(out, skb);
+			/* a lone handshake or request: everything waits for it */
+			if (tx->dn - tx->una <= 4 && tx->tlp_cnt > 1) {
+				skb = wgt_emit_retx(f, tx->una);
+				if (skb)
+					__skb_queue_tail(out, skb);
+			}
 			idle = 0;
 			pto = wgt_pto(tx);
 		}

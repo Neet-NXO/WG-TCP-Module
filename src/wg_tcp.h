@@ -94,7 +94,8 @@ struct wgt_hello {
 	__be32 ts_echo;
 } __packed;
 
-#define WGT_H_SEEN	0x01	/* I have your HELLO; ts_echo is valid */
+#define WGT_H_SEEN	0x01	/* I have your HELLO */
+#define WGT_H_WANT	0x02	/* I do not know whether you have mine */
 
 struct wgt_fwd {
 	__be32 dn_una;		/* oldest data still available for repair */

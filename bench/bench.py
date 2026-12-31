@@ -64,7 +64,7 @@ def run_guest(case, work, timeout, clock):
     r["wall"] = round(time.time() - t, 1)
     dm = path[:-5] + ".dmesg"
     if os.path.exists(dm):
-        bad = [l for l in open(dm, errors="replace") if any(k in l for k in ("BUG", "WARNING:", "Oops", "Call Trace", "leak"))]
+        bad = [l for l in open(dm, errors="replace") if any(k in l for k in ("BUG", "WARNING:", "Oops", "Call Trace", "unreferenced", "suspicious", "new suspected"))]
         if bad:
             r["kernel_warnings"] = bad[:5]
     return r
