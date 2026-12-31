@@ -391,7 +391,7 @@ static struct wgt_grp *wgt_grp_get(struct wgt_rx *rx, u32 base)
 static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 {
 	u8 m[WGT_MMAX][WGT_MMAX], inv[WGT_MMAX][WGT_MMAX];
-	u8 miss[WGT_MMAX], row[WGT_MMAX];
+	u8 miss[WGT_MMAX], row[WGT_MMAX], c[WGT_MMAX], *par[WGT_MMAX];
 	struct wgt_coded hdr;
 	struct wgt_rx *rx = &f->rx;
 	int i, j, e = 0, r = 0;
@@ -422,15 +422,16 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 		goto out;
 
 	/* strip the known packets from the parity, leaving a system in the lost ones */
-	for (r = 0; r < e; r++) {
-		for (i = 0; i < g->k; i++) {
-			u8 c = wgt_gf_coef(row[r], i);
-
-			if (!(g->got & BIT(i)))
-				continue;
-			wgt_gf_muladd(g->par[row[r]], g->sym[i], c, min(g->len[i], g->plen));
-			wgt_gf_muladd(g->phdr[row[r]], (u8 *)&g->hdr[i], c, 4);
+	for (r = 0; r < e; r++)
+		par[r] = g->par[row[r]];
+	for (i = 0; i < g->k; i++) {
+		if (!(g->got & BIT(i)))
+			continue;
+		for (r = 0; r < e; r++) {
+			c[r] = wgt_gf_coef(row[r], i);
+			wgt_gf_muladd(g->phdr[row[r]], (u8 *)&g->hdr[i], c[r], 4);
 		}
+		wgt_gf_rows(par, g->sym[i], c, e, min(g->len[i], g->plen));
 	}
 	for (i = 0; i < e; i++) {
 		u32 dn = g->base + miss[i], len;
@@ -444,7 +445,7 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 		memset(buf, 0, g->plen);
 		memset(&hdr, 0, sizeof(hdr));
 		for (r = 0; r < e; r++) {
-			wgt_gf_muladd(buf, g->par[row[r]], inv[i][r], g->plen);
+			wgt_gf_rows(&buf, par[r], &inv[i][r], 1, g->plen);
 			wgt_gf_muladd((u8 *)&hdr, g->phdr[row[r]], inv[i][r], 4);
 		}
 		len = ntohs(hdr.tl) & WGT_MAX_LEN;

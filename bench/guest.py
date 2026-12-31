@@ -71,6 +71,8 @@ def topology():
     ns("r1", "ip -6 route add fd03::/64 via fd02::2")
     ns("r2", "ip -6 route add fd01::/64 via fd02::1")
 
+    if sc.get("realtime"):
+        return
     owd = sc["rtt"] / 2
     seed = case.get("seed", 1)
     for i, (n, bott, em) in enumerate((("r1", "r1x", "r1c"), ("r2", "r2x", "r2s"))):
@@ -137,6 +139,9 @@ HOST = {"c": "c", "s": "o" if sc.get("fwd") else "s"}
 def counters():
     r = {}
     for d, n, dev in (("up", "r1", "r1x"), ("down", "r2", "r2x")):
+        if sc.get("realtime"):
+            r[d] = {k: int(ns(n, f"cat /sys/class/net/{dev}/statistics/tx_{k}")) for k in ("bytes", "packets")}
+            continue
         q = json.loads(ns(n, f"{TC} -s -j qdisc show dev {dev}"))[0]
         r[d] = {"bytes": q["bytes"], "packets": q["packets"], "drops": q["drops"]}
     return r

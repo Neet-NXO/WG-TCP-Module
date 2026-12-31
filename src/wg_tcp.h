@@ -154,6 +154,8 @@ static inline u32 now_us(void)
 #define WGT_MMAX	8
 
 void wgt_gf_init(void);
+int wgt_gf_selftest(void);
+void wgt_gf_rows(u8 *const *dst, const u8 *src, const u8 *c, int m, unsigned int len);
 void wgt_gf_muladd(u8 *dst, const u8 *src, u8 c, unsigned int len);
 u8 wgt_gf_coef(unsigned int row, unsigned int col);
 int wgt_fec_parity(int k, u32 p, u32 target);

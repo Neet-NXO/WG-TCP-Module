@@ -259,6 +259,11 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 				cc->probe_rtt_done = (now + max(cc->srtt, 20000u)) | 1;
 			}
 		} else if (!seq_lt(now, cc->probe_rtt_done)) {
+			/* still slow with nothing of ours in the way: the path itself changed */
+			if (cc->r_samples && wgt_cc_qdelay(cc) > wgt_cc_thresh(cc)) {
+				cc->owd_min.valid = false;
+				cc->rtt_min.valid = false;
+			}
 			cc->low_at = now;
 			cc->mode = WGT_CC_PROBE_BW;
 			cc->cycle = 2;

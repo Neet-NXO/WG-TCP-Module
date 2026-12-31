@@ -29,6 +29,8 @@ def parse_variant(v):
 
 def run_case(case, work, timeout):
     """A guest process that busy-waits freezes the infinitely fast virtual CPU: retry at real CPU speed."""
+    if case["scenario"].get("realtime"):
+        return run_guest(case, work, timeout, None)
     r = run_guest(case, work, timeout, "inf-cpu")
     if "error" in r and r["wall"] >= timeout:
         r = run_guest(case, work, timeout * 2, "")
@@ -45,8 +47,9 @@ def run_guest(case, work, timeout, clock):
         os.unlink(case["out"])
     cmd = [KDIR + "/linux", "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/", "rw",
            f"init={HERE}/guest.sh", f"wgt_case={path}", f"wgt_dir={HERE}", "con=null", "con0=null,fd:1",
-           "quiet", "panic=-1", "panic_on_oops=1", "time-travel" + (f"={clock}" if clock else ""),
-           f"umid=wgt-{os.getpid()}-{tag}"]
+           "quiet", "panic=-1", "panic_on_oops=1", f"umid=wgt-{os.getpid()}-{tag}"]
+    if clock is not None:
+        cmd.append("time-travel" + (f"={clock}" if clock else ""))
     t = time.time()
     log = open(os.path.join(work, tag + ".con"), "w")
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
@@ -95,6 +98,17 @@ COLS = [
     ("cbr loss%", lambda r: g(r, "udp", "loss_pct"), "{:.2f}"),
     ("cbr p99 ms", lambda r: g(r, "udp", "p99"), "{:.0f}"),
 ]
+
+
+def report_cpu(results):
+    """Microseconds of CPU per full size packet, everything on one core (both ends, routing, crypto)."""
+    out = ["| variant | Mbit/s | us per packet |", "|---|--:|--:|"]
+    for v in dict.fromkeys(r["case"]["variant"] for r in results):
+        m = [g(r, "down", "steady_mbps") for r in results if r["case"]["variant"] == v and g(r, "down", "steady_mbps")]
+        if m:
+            m = max(m)
+            out.append(f"| {v} | {m:.0f} | {1368 * 8 / m:.2f} |")
+    return "\n".join(out)
 
 
 def report(results):
@@ -162,7 +176,7 @@ def main():
     results = [f.result() for f in futs]
     if a.out:
         json.dump(results, open(a.out, "w"), indent=1)
-    print(report(results))
+    print(report_cpu(results) if names == ["cpu"] else report(results))
     print(f"logs: {work}", file=sys.stderr)
 
 

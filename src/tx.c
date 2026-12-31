@@ -397,6 +397,7 @@ static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, u16 prev, const u8 *p
 		.tl = htons((type - 1) << 14 | len),
 		.prev = htons(prev),
 	};
+	u8 c[WGT_MMAX];
 	int i, j;
 
 	if (len > WGT_MAX_LEN)
@@ -407,13 +408,12 @@ static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, u16 prev, const u8 *p
 		return WGT_NOGRP;
 	i = tx->grp_n++;
 	for (j = 0; j < tx->grp_m; j++) {
-		u8 c = wgt_gf_coef(j, i);
-
+		c[j] = wgt_gf_coef(j, i);
 		if (len > tx->grp_len)
 			memset(tx->par[j] + tx->grp_len, 0, len - tx->grp_len);
-		wgt_gf_muladd(tx->par[j], p, c, len);
-		wgt_gf_muladd(tx->par_hdr[j], (u8 *)&hdr, c, 4);
+		wgt_gf_muladd(tx->par_hdr[j], (u8 *)&hdr, c[j], 4);
 	}
+	wgt_gf_rows(tx->par, p, c, tx->grp_m, len);
 	tx->grp_len = max_t(u32, tx->grp_len, len);
 	tx->t_grp = now_us();
 	return i;

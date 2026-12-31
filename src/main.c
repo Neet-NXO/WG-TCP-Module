@@ -572,6 +572,11 @@ static int __init wgt_init(void)
 
 	wgt_p_window = roundup_pow_of_two(clamp(wgt_p_window, 1024, 32768));
 	wgt_gf_init();
+	err = wgt_gf_selftest();
+	if (err) {
+		pr_err("FEC self test failed\n");
+		return err;
+	}
 	wgt_flow_init();
 	wgt_wq = alloc_workqueue("wg_tcp", WQ_UNBOUND, 0);
 	if (!wgt_wq)

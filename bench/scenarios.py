@@ -23,6 +23,8 @@ SCENARIOS = {
     # -- congestion, no random loss: must stay stable and not melt down
     "shallow":   dict(rate=50, rtt=40, buf_ms=10),
     "bloat":     dict(rate=20, rtt=40, buf_ms=500),
+    # -- CPU cost: no link emulation, real clock; run with -j 1
+    "cpu":       dict(rate=0, rtt=0, realtime=1),
     # -- carrier treatment of UDP
     "udpqos":    dict(rate=100, rtt=40, udp_police=10),
     "udpblock":  dict(rate=100, rtt=40, udp_block=1),
@@ -32,6 +34,8 @@ SCENARIOS = {
     "v6loss3":   dict(rate=100, rtt=50, loss=3, v6=1),
     "gw3":       dict(rate=100, rtt=50, loss=3, fwd=1),
     "gwclean":   dict(rate=100, rtt=50, fwd=1),
+    "bbrclean":  dict(rate=100, rtt=50, cc="bbr"),
+    "bbr10":     dict(rate=100, rtt=50, loss=10, cc="bbr"),
     "bbr3":      dict(rate=100, rtt=50, loss=3, cc="bbr"),
 }
 QUICK = ["wan", "loss1", "loss5", "burst", "jitter", "shallow", "bloat", "udpqos"]
