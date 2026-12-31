@@ -156,6 +156,7 @@ static inline u32 now_us(void)
 void wgt_gf_init(void);
 void wgt_gf_muladd(u8 *dst, const u8 *src, u8 c, unsigned int len);
 u8 wgt_gf_coef(unsigned int row, unsigned int col);
+int wgt_fec_parity(int k, u32 p, u32 target);
 int wgt_gf_invert(u8 m[WGT_MMAX][WGT_MMAX], u8 inv[WGT_MMAX][WGT_MMAX], int n);
 
 /* ---- flow ---------------------------------------------------------------- */
@@ -178,10 +179,12 @@ struct wgt_stats {
 struct wgt_txslot {
 	struct sk_buff *skb;	/* message without its type word */
 	u32 t_tx;		/* last transmission */
+	u32 tn;
 	u16 prev;		/* chain, as in the header */
 	u8 type;
 	u8 nretx;
 	bool queued;		/* sits in the retransmit fifo */
+	bool dup;		/* ... for the second copy of a retransmission */
 };
 
 struct wgt_tnrec {
@@ -273,6 +276,9 @@ struct wgt_tx {
 	u8 par_hdr[WGT_MMAX][4];
 	u32 grp_base;
 	u8 grp_n, grp_k, grp_m;
+	/* parity needed per group size, for a sender with and without spare capacity */
+	u8 fec_m[2][WGT_KMAX + 1];
+	u32 fec_p;			/* loss rate that table was made for */
 	u16 grp_len;
 	u32 t_grp;			/* last packet added */
 	u32 par_size;
@@ -385,6 +391,7 @@ struct wgt_skb_cb {
 
 /* params */
 extern bool wgt_p_arq, wgt_p_ordered, wgt_p_classify, wgt_p_pace, wgt_p_auto_mtu;
+extern int wgt_p_tl, wgt_p_tb, wgt_p_dup;
 extern int wgt_p_fec, wgt_p_fec_k, wgt_p_fec_flush_us, wgt_p_hold_ms, wgt_p_fastpass,
 	   wgt_p_idle_s, wgt_p_window;
 extern struct workqueue_struct *wgt_wq;

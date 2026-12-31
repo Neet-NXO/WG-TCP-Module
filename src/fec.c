@@ -66,6 +66,32 @@ void wgt_gf_muladd(u8 *dst, const u8 *src, u8 c, unsigned int len)
 		*dst ^= t[*src & 15] ^ t[16 + (*src >> 4)];
 }
 
+/*
+ * Smallest m for which more than m of k + m packets get lost with a probability
+ * below target; p and target in 1/65536. MMAX + 1 if there is none.
+ */
+int wgt_fec_parity(int k, u32 p, u32 target)
+{
+	u64 ratio = div_u64((u64)p << 16, 65536 - min(p, 60000u));	/* p / (1 - p) */
+	int m, i, n;
+
+	for (m = 0; m <= WGT_MMAX; m++) {
+		u64 term = 1ull << 32, sum;
+
+		n = k + m;
+		for (i = 0; i < n; i++)
+			term = (term * (65536 - p)) >> 16;	/* nothing lost */
+		sum = term;
+		for (i = 0; i < m; i++) {
+			term = div_u64(((term * ratio) >> 16) * (n - i), i + 1);
+			sum += term;
+		}
+		if (sum >= (1ull << 32) || ((1ull << 32) - sum) >> 16 < target)
+			return m;
+	}
+	return m;
+}
+
 /* Gauss-Jordan; destroys m */
 int wgt_gf_invert(u8 m[WGT_MMAX][WGT_MMAX], u8 inv[WGT_MMAX][WGT_MMAX], int n)
 {

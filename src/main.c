@@ -33,9 +33,13 @@ MODULE_PARM_DESC(ordered, "Keep the order within each inner flow while a hole is
 int wgt_p_fec = 1;
 module_param_named(fec, wgt_p_fec, int, 0644);
 MODULE_PARM_DESC(fec, "Forward error correction: 0 off, 1 adaptive, N>1 fixed N parity packets per group");
-int wgt_p_fec_k = 20;
+int wgt_p_fec_k = 32;
 module_param_named(fec_k, wgt_p_fec_k, int, 0644);
 MODULE_PARM_DESC(fec_k, "Data packets per FEC group (max 32)");
+int wgt_p_tl = 5, wgt_p_tb = 200, wgt_p_dup = 10;
+module_param_named(dup, wgt_p_dup, int, 0644);
+module_param_named(tl, wgt_p_tl, int, 0644);
+module_param_named(tb, wgt_p_tb, int, 0644);
 int wgt_p_fec_flush_us = 4000;
 module_param_named(fec_flush_us, wgt_p_fec_flush_us, int, 0644);
 MODULE_PARM_DESC(fec_flush_us, "Close a partial FEC group after this idle time");
