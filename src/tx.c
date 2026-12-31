@@ -419,10 +419,15 @@ static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, u16 prev, const u8 *p
 
 /* ---- data path --------------------------------------------------------------------- */
 
-static void wgt_slot_free(struct wgt_txslot *s)
+static void wgt_slot_free(struct wgt_tx *tx, u32 dn)
 {
-	consume_skb(s->skb);
-	s->skb = NULL;
+	struct wgt_txslot *s = &tx->slot[dn & (tx->cap - 1)];
+
+	if (s->skb) {
+		wgt_mem_add(&tx->mem, -(long)s->skb->truesize);
+		consume_skb(s->skb);
+		s->skb = NULL;
+	}
 	s->queued = false;
 }
 
@@ -434,10 +439,13 @@ static void wgt_fill_data(const struct wgt_tx *tx, struct wgt_hdr *h, u32 dn, u8
 	put_unaligned_be16(prev, &h->c[2]);
 }
 
-static u8 wgt_psh(const struct wgt_tx *tx)
+/*
+ * The receiver's GRO stops merging at PSH: leave it off where more of the same
+ * size is likely to follow.
+ */
+static u8 wgt_psh(u32 plen)
 {
-	/* GRO flushes on PSH, so only set it when nothing follows immediately */
-	return TCPHDR_ACK | (tx->fq && wgt_fq_len(tx->fq) ? 0 : TCPHDR_PSH);
+	return TCPHDR_ACK | (plen < 1200 ? TCPHDR_PSH : 0);
 }
 
 /*
@@ -482,7 +490,7 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 
 	dn = tx->dn++;
 	if (tx->dn - tx->una > tx->cap - 1) {	/* window full: the oldest can no longer be repaired */
-		wgt_slot_free(&tx->slot[tx->una & (tx->cap - 1)]);
+		wgt_slot_free(tx, tx->una);
 		tx->una++;
 	}
 	if (tx->dn - tx->una > tx->cap / 2 && tx->cap < wgt_p_window && !test_and_set_bit(WGT_FL_GROW_TX, &f->flags))
@@ -492,7 +500,7 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 	s->nretx = 0;
 	s->queued = false;
 	s->t_tx = tx->us;
-	if (wgt_p_arq) {
+	if (wgt_p_arq && wgt_mem_ok()) {
 		s->skb = skb_clone(skb, GFP_ATOMIC);
 		if (s->skb) {
 			skb_dst_drop(s->skb);
@@ -502,6 +510,7 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 			 * to the outgoing skb. (__skb_header_release() must not be
 			 * used here, it presets the count and would lose the clone.)
 			 */
+			wgt_mem_add(&tx->mem, s->skb->truesize);
 			s->skb->nohdr = 1;
 			atomic_add(1 << SKB_DATAREF_SHIFT, &skb_shinfo(s->skb)->dataref);
 		}
@@ -514,7 +523,7 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 	h->a = pos;
 	wgt_fill_data(tx, h, dn, 0, s->prev);
 	wgt_tx_account(f, h, skb->len);
-	wgt_seg_finish(f, skb, wgt_psh(tx), iph);
+	wgt_seg_finish(f, skb, wgt_psh(skb->len), iph);
 	f->st.tx_data++;
 	if (tx->grp_n && tx->grp_n >= tx->grp_k)
 		wgt_fec_close(f);
@@ -552,7 +561,7 @@ static struct sk_buff *wgt_emit_retx(struct wgt_flow *f, u32 dn)
 	wgt_fill_data(tx, h, dn, WGT_F_RETX, s->prev);
 	skb_copy_bits(s->skb, 0, skb_put(skb, s->skb->len), s->skb->len);
 	wgt_tx_account(f, h, skb->len);
-	wgt_seg_finish(f, skb, wgt_psh(tx), NULL);
+	wgt_seg_finish(f, skb, wgt_psh(skb->len), NULL);
 	skb->mark = tx->mark;
 	skb->priority = tx->priority;
 	skb_dst_set(skb, dst_clone(dst));
@@ -581,7 +590,7 @@ static struct sk_buff *wgt_emit_parity(struct wgt_flow *f, struct sk_buff *skb)
 		return NULL;
 	}
 	wgt_tx_account(f, (struct wgt_hdr *)skb->data, skb->len);
-	wgt_seg_finish(f, skb, wgt_psh(tx), NULL);
+	wgt_seg_finish(f, skb, wgt_psh(skb->len), NULL);
 	skb->mark = tx->mark;
 	skb->priority = tx->priority;
 	skb_dst_set(skb, dst_clone(dst));
@@ -830,7 +839,7 @@ void wgt_tx_ack_in(struct wgt_flow *f, const struct wgt_ack *a, unsigned int len
 	}
 	if (next - tx->una <= tx->dn - tx->una) {
 		while (tx->una != next) {
-			wgt_slot_free(&tx->slot[tx->una & (tx->cap - 1)]);
+			wgt_slot_free(tx, tx->una);
 			tx->una++;
 		}
 	}
@@ -928,7 +937,7 @@ void wgt_tx_grow(struct wgt_flow *f)
 void wgt_tx_reset(struct wgt_tx *tx)
 {
 	for (; tx->una != tx->dn; tx->una++)
-		wgt_slot_free(&tx->slot[tx->una & (tx->cap - 1)]);
+		wgt_slot_free(tx, tx->una);
 	__skb_queue_purge(&tx->parq);
 	tx->rtx_head = tx->rtx_tail = 0;
 	tx->dn = tx->una = tx->tn = 1;

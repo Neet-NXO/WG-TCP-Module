@@ -192,6 +192,15 @@ static void wgt_miss_del(struct wgt_rx *rx, struct wgt_rxslot *s)
  */
 #define WGT_AHEAD	6000
 
+static void wgt_held_pop(struct wgt_rx *rx, struct wgt_rxslot *s)
+{
+	wgt_mem_add(&rx->mem, -(long)s->skb->truesize);
+	__skb_queue_tail(&rx->ready, s->skb);
+	s->skb = NULL;
+	s->state = WGT_S_DONE;
+	rx->nheld--;
+}
+
 /* s was delivered or given up: release what waited for it, along the chain. */
 static void wgt_rx_release(struct wgt_rx *rx, struct wgt_rxslot *s)
 {
@@ -202,10 +211,7 @@ static void wgt_rx_release(struct wgt_rx *rx, struct wgt_rxslot *s)
 		s = &rx->slot[i];
 		if (s->state != WGT_S_HELD || ((i - rx->next) & (rx->cap - 1)) >= WGT_AHEAD)
 			break;
-		__skb_queue_tail(&rx->ready, s->skb);
-		s->skb = NULL;
-		s->state = WGT_S_DONE;
-		rx->nheld--;
+		wgt_held_pop(rx, s);
 	}
 }
 
@@ -219,10 +225,7 @@ static void wgt_rx_advance(struct wgt_rx *rx)
 			break;
 		rx->next++;
 		if (s->state == WGT_S_HELD) {	/* only waited because of WGT_AHEAD */
-			__skb_queue_tail(&rx->ready, s->skb);
-			s->skb = NULL;
-			s->state = WGT_S_DONE;
-			rx->nheld--;
+			wgt_held_pop(rx, s);
 			wgt_rx_release(rx, s);
 		}
 	}
@@ -309,10 +312,11 @@ static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u16 pr
 	}
 	s->skb = NULL;
 	p = prev ? wgt_slot(rx, dn - prev) : NULL;
-	if ((p && !seq_lt(dn - prev, rx->next) && (p->state == WGT_S_MISSING || p->state == WGT_S_HELD)) ||
-	    dn - rx->next >= WGT_AHEAD) {
+	if (((p && !seq_lt(dn - prev, rx->next) && (p->state == WGT_S_MISSING || p->state == WGT_S_HELD)) ||
+	    dn - rx->next >= WGT_AHEAD) && wgt_mem_ok()) {
 		s->skb = skb;
 		s->state = WGT_S_HELD;
+		wgt_mem_add(&rx->mem, skb->truesize);
 		rx->nheld++;
 		f->st.rx_held++;
 		if (p)
@@ -894,6 +898,7 @@ void wgt_rx_reset(struct wgt_rx *rx)
 {
 	int i;
 
+	wgt_mem_add(&rx->mem, -rx->mem.used);
 	for (i = 0; i < rx->cap; i++) {
 		kfree_skb(rx->slot[i].skb);
 		memset(&rx->slot[i], 0, sizeof(rx->slot[i]));

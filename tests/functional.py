@@ -353,10 +353,15 @@ def merged_segments():
     """GRO hands us several segments glued together."""
     n = Net(delay=5)
     for x, d in (("c", "c0"), ("s", "s0"), ("r", "rc"), ("r", "rs")):
-        ns(x, f"ethtool -K {d} gro on")
+        # veth only runs GRO when the other end does not do TSO
+        ns(x, f"ethtool -K {d} gro on tso off")
+        ns(x, f"ethtool -K {d} tx-tcp-ecn-segmentation off tx-tcp-mangleid-segmentation off "
+              f"tx-tcp6-segmentation off", check=False)
     n.up()
     n.transfer(16)
     n.transfer(16, src="c", dst="s", port=9001)
+    gro = [int(x) for x in re.findall(r"gro (\d+)", n.proc())]
+    assert len(gro) == 2 and min(gro) > 100, f"nothing was merged: {gro}"
 
 
 @test

@@ -10,6 +10,7 @@
 #include <linux/etherdevice.h>
 #include <linux/if_bridge.h>
 #include <linux/inetdevice.h>
+#include <linux/mm.h>
 #include <linux/netfilter_bridge.h>
 #include <linux/netfilter_ipv4.h>
 #include <linux/netfilter_ipv6.h>
@@ -61,12 +62,17 @@ MODULE_PARM_DESC(idle, "Forget a flow after this many idle seconds");
 int wgt_p_window = 16384;
 module_param_named(window, wgt_p_window, int, 0444);
 MODULE_PARM_DESC(window, "Maximum packets kept for repair per flow and direction");
+static int wgt_p_mem_mb;
+module_param_named(mem_mb, wgt_p_mem_mb, int, 0444);
+MODULE_PARM_DESC(mem_mb, "Limit for packets kept for repair, all flows together (default: 1/16 of RAM)");
 static ushort wgt_ports[16];
 static int wgt_nports;
 module_param_array_named(ports, wgt_ports, ushort, &wgt_nports, 0444);
 MODULE_PARM_DESC(ports, "Extra UDP ports to treat as WireGuard (userspace implementations)");
 
 struct workqueue_struct *wgt_wq;
+atomic_long_t wgt_mem;
+long wgt_mem_max;
 static unsigned int wgt_net_id;
 
 struct wgt_net *wgt_pernet(struct net *net)
@@ -322,10 +328,9 @@ static unsigned int wgt_out(struct sk_buff *skb, const struct nf_hook_state *sta
 		else if (type == 4 && !wgt_flow_sibling(net, &k))
 			/* live session older than this module: upgrade without a gap */
 			pass = true;
-		f = wgt_flow_new(net, &k, st);
+		f = wgt_flow_new(net, &k, st, pass);
 		if (!f)
 			return NF_DROP;
-		f->pass_udp = pass;
 	}
 	if (READ_ONCE(f->wg) != wg) {
 		WRITE_ONCE(f->wg, wg);
@@ -451,6 +456,7 @@ static unsigned int wgt_in(struct sk_buff *skb, const struct nf_hook_state *stat
 		return NF_DROP;
 	consume_skb(skb);
 	skb_list_walk_safe(segs, segs, next) {
+		f->st.rx_gro++;
 		skb_mark_not_on_list(segs);
 		segs->ip_summed = CHECKSUM_UNNECESSARY;
 		WGT_CB(segs)->ifindex = state->in->ifindex;
@@ -594,6 +600,8 @@ static int __init wgt_init(void)
 	int err;
 
 	wgt_p_window = roundup_pow_of_two(clamp(wgt_p_window, 1024, 32768));
+	wgt_mem_max = wgt_p_mem_mb > 0 ? (long)wgt_p_mem_mb << 20 :
+		      max_t(long, totalram_pages() / 16 * PAGE_SIZE, 16l << 20);
 	wgt_gf_init();
 	err = wgt_gf_selftest();
 	if (err) {

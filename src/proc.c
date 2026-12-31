@@ -29,9 +29,9 @@ static void wgt_show_flow(struct seq_file *m, struct wgt_flow *f)
 	seq_printf(m, "  tx: data %llu parity %llu retx %llu acks %llu bytes %llu qdrop %llu tlp %llu queue %u window %u/%u\n",
 		   s->tx_data, s->tx_parity, s->tx_retx, s->tx_ack, s->tx_bytes, s->q_drop, s->tlp,
 		   f->tx.fq ? wgt_fq_len(f->tx.fq) : 0, f->tx.dn - f->tx.una, f->tx.cap);
-	seq_printf(m, "  rx: data %llu parity %llu retx %llu acks %llu bytes %llu fixed %llu lost %llu dup %llu late %llu held %llu holding %u missing %u reorder %u us window %u\n",
+	seq_printf(m, "  rx: data %llu parity %llu retx %llu acks %llu bytes %llu fixed %llu lost %llu dup %llu late %llu held %llu holding %u missing %u reorder %u us window %u gro %llu\n",
 		   s->rx_data, s->rx_parity, s->rx_retx, s->rx_ack, s->rx_bytes, s->rx_fixed, s->rx_lost,
-		   s->rx_dup, s->rx_late, s->rx_held, f->rx.nheld, f->rx.nmiss, f->rx.reo, f->rx.cap);
+		   s->rx_dup, s->rx_late, s->rx_held, f->rx.nheld, f->rx.nmiss, f->rx.reo, f->rx.cap, s->rx_gro);
 }
 
 static int wgt_proc_show(struct seq_file *m, void *v)
@@ -40,7 +40,8 @@ static int wgt_proc_show(struct seq_file *m, void *v)
 	struct wgt_flow *f;
 	int i;
 
-	seq_printf(m, "wg_tcp " WGT_VERSION " enabled %d\n", wgt_pernet(net)->enabled);
+	seq_printf(m, "wg_tcp " WGT_VERSION " enabled %d kept %ld/%ld KB\n", wgt_pernet(net)->enabled,
+		   max(atomic_long_read(&wgt_mem), 0l) >> 10, wgt_mem_max >> 10);
 	rcu_read_lock();
 	for (i = 0; i < 1 << WGT_HASH_BITS; i++)
 		hlist_for_each_entry_rcu(f, &wgt_table[i], node)

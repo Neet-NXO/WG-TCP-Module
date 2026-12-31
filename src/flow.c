@@ -78,6 +78,7 @@ static void wgt_flow_kill_work(struct work_struct *w)
 {
 	struct wgt_flow *f = container_of(w, struct wgt_flow, kill);
 
+	synchronize_rcu();	/* the hooks look at flows without a reference */
 	cancel_work_sync(&f->work);
 	timer_delete_sync(&f->maint);
 	hrtimer_cancel(&f->tx.timer);
@@ -456,7 +457,7 @@ struct wgt_flow *wgt_handshake_in(struct net *net, struct wgt_flow *f, const str
 			return NULL;	/* data or HELLO follows and creates the flow */
 		if (f)
 			wgt_flow_kill(f, false);
-		f = wgt_flow_new(net, k, WGT_SYN);
+		f = wgt_flow_new(net, k, WGT_SYN, false);
 		if (!f)
 			return NULL;
 		__skb_queue_head_init(&out);
@@ -572,7 +573,7 @@ static void wgt_maint(struct timer_list *t)
 }
 
 /* RCU, BH off. Returns an existing flow if somebody else was faster. */
-struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state)
+struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state, bool pass_udp)
 {
 	struct wgt_flow *f, *o;
 	struct hlist_head *b;
@@ -585,6 +586,7 @@ struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state
 	f->key = *k;
 	f->net = net;
 	f->state = state;
+	f->pass_udp = pass_udp;
 	f->cid = get_random_u32();
 	f->last_tx = f->last_rx = jiffies;
 	refcount_set(&f->refs, 1);

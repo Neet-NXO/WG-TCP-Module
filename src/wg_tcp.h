@@ -181,6 +181,7 @@ struct wgt_stats {
 	u64 tx_data, tx_parity, tx_retx, tx_ack, tx_bytes;
 	u64 rx_data, rx_parity, rx_ack, rx_bytes;
 	u64 rx_dup, rx_held, rx_fixed, rx_retx, rx_lost, rx_late;
+	u64 rx_gro;
 	u64 q_drop, connects, resets, tlp;
 };
 
@@ -251,8 +252,17 @@ struct wgt_cc {
 
 struct wgt_fq;
 
+/*
+ * Packets kept for repair, counted per flow and settled with the global
+ * counter in larger steps.
+ */
+struct wgt_mem {
+	long used, settled;
+};
+
 struct wgt_tx {
 	spinlock_t lock;
+	struct wgt_mem mem;
 	u64 ns;				/* time, read once when the lock is taken */
 	u32 us;
 	u32 iss, snd_nxt;
@@ -330,6 +340,7 @@ struct wgt_grp {
 
 struct wgt_rx {
 	spinlock_t lock;
+	struct wgt_mem mem;
 	u64 ns;				/* time, read once when the lock is taken */
 	u32 us;
 	u32 rcv_nxt;		/* TCP level, written under lock, read anywhere */
@@ -406,6 +417,24 @@ extern bool wgt_p_arq, wgt_p_ordered, wgt_p_classify, wgt_p_pace, wgt_p_auto_mtu
 extern int wgt_p_fec, wgt_p_fec_k, wgt_p_fec_flush_us, wgt_p_hold_ms, wgt_p_fastpass,
 	   wgt_p_idle_s, wgt_p_window;
 extern struct workqueue_struct *wgt_wq;
+extern atomic_long_t wgt_mem;
+extern long wgt_mem_max;
+
+#define WGT_MEM_STEP	(128 * 1024)
+
+static inline void wgt_mem_add(struct wgt_mem *m, long v)
+{
+	m->used += v;
+	if (abs(m->used - m->settled) >= WGT_MEM_STEP || !m->used) {
+		atomic_long_add(m->used - m->settled, &wgt_mem);
+		m->settled = m->used;
+	}
+}
+
+static inline bool wgt_mem_ok(void)
+{
+	return atomic_long_read(&wgt_mem) < wgt_mem_max;
+}
 
 /* main.c */
 struct wgt_net {
@@ -425,7 +454,7 @@ extern spinlock_t wgt_table_lock;
 #define WGT_HASH_BITS 12
 struct wgt_flow *wgt_flow_find(struct net *net, const struct wgt_key *k);
 bool wgt_flow_sibling(struct net *net, const struct wgt_key *k);
-struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state);
+struct wgt_flow *wgt_flow_new(struct net *net, const struct wgt_key *k, u8 state, bool pass_udp);
 void wgt_flow_kill(struct wgt_flow *f, bool rst);
 void wgt_flow_kill_all(struct net *net);
 void wgt_flow_put(struct wgt_flow *f);
