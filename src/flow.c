@@ -278,6 +278,8 @@ static void wgt_hello_out(struct wgt_flow *f, struct sk_buff_head *out)
 		.ts_echo = htonl(f->peer_ts),
 	};
 
+	f->peer_ts = 0;		/* only good while fresh */
+
 	wgt_tx_ctl(f, WGT_K_HELLO, &h, sizeof(h), out);
 }
 
@@ -337,7 +339,7 @@ void wgt_hello_in(struct wgt_flow *f, const struct wgt_hello *h, struct sk_buff_
 		u32 rtt = now - ntohl(h->ts_echo);
 
 		f->hello_acked = true;
-		if (rtt < 10 * USEC_PER_SEC)
+		if (h->ts_echo && rtt < 10 * USEC_PER_SEC)
 			wgt_cc_rtt(&f->tx.cc, rtt, now);
 	}
 	if (!f->hello_seen || !(h->flags & WGT_H_SEEN)) {

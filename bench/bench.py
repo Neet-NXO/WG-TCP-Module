@@ -122,6 +122,7 @@ def main():
     r.add_argument("-o", "--out")
     r.add_argument("--work", help="keep guest logs here")
     r.add_argument("--pcap", help="capture the bottleneck link to this file (single case)")
+    r.add_argument("--trace", action="store_true", help="sample inner TCP and path model every 100 ms into the guest log")
     r.add_argument("--verbose", action="store_true")
     r.add_argument("--timeout", type=int, default=900)
     p = sub.add_parser("report")
@@ -134,7 +135,7 @@ def main():
     work = a.work or tempfile.mkdtemp(prefix="wgt-bench-")
     os.makedirs(work, exist_ok=True)
     cases = [dict(parse_variant(v), name=s, scenario=SCENARIOS[s], seed=i + 1, workloads=[w for w in a.workloads.split(",") if w],
-                  secs=a.secs, pcap=a.pcap and os.path.abspath(a.pcap), verbose=a.verbose)
+                  secs=a.secs, pcap=a.pcap and os.path.abspath(a.pcap), verbose=a.verbose, trace=a.trace)
              for s in names for v in a.variant for i in range(a.seeds)]
     with cf.ThreadPoolExecutor(a.jobs) as ex:
         futs = [ex.submit(run_case, c, work, a.timeout) for c in cases]

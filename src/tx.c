@@ -253,12 +253,14 @@ void wgt_tx_ctl(struct wgt_flow *f, u8 kind, const void *data, int len, struct s
 
 /* ---- numbering, pacing ---------------------------------------------------------- */
 
-static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen, bool app_limited)
+static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen)
 {
 	struct wgt_tx *tx = &f->tx;
 	struct wgt_tnrec *r = &tx->rec[tx->tn & (tx->cap - 1)];
 	u32 now = now_us();
 
+	if (now - tx->t_last > 10 * USEC_PER_SEC && tx->t_last)
+		wgt_cc_idle(&tx->cc);
 	put24(h->tn, tx->tn);
 	tx->tn++;
 	tx->sent += plen;
@@ -266,7 +268,7 @@ static void wgt_tx_account(struct wgt_flow *f, struct wgt_hdr *h, u32 plen, bool
 	r->delivered = tx->cc.delivered;
 	r->dtime = tx->cc.dtime;
 	r->sent = tx->sent;
-	r->app_limited = app_limited;
+	r->app_limited = tx->limited;
 	tx->t_last = now;
 	if (!tx->unacked) {
 		tx->unacked = true;
@@ -294,7 +296,7 @@ static bool wgt_can_send(const struct wgt_tx *tx, u64 now)
 /* How many parity packets protect k data packets at the current loss rate? */
 static int wgt_fec_m(const struct wgt_flow *f, int k)
 {
-	u32 p = f->tx.cc.loss, mean, sd;
+	u32 p = f->tx.cc.link_loss, mean, sd;
 	int mode = READ_ONCE(wgt_p_fec);
 
 	if (mode > 1)
@@ -327,10 +329,9 @@ static void wgt_fec_close(struct wgt_flow *f)
 			break;
 		h = skb_put(skb, WGT_HLEN);
 		h->kt = WGT_K_PARITY;
-		h->a = j;
-		h->b = tx->grp_n;
+		h->a = j << 5 | (tx->grp_n - 1);
 		put24(h->dn, tx->grp_base);
-		memcpy(h->c, tx->par_hdr[j], 3);
+		memcpy(h->c, tx->par_hdr[j], 4);
 		skb_put_data(skb, tx->par[j], tx->grp_len);
 		__skb_queue_tail(&tx->parq, skb);
 	}
@@ -369,12 +370,17 @@ static bool wgt_fec_begin(struct wgt_flow *f, u32 dn, u32 len)
 }
 
 /* Returns the position in the group or WGT_NOGRP. The payload must be linear. */
-static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, const u8 *p, u32 len)
+static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, u16 prev, const u8 *p, u32 len)
 {
 	struct wgt_tx *tx = &f->tx;
-	u8 hdr[3] = { type, len >> 8, len };
+	struct wgt_coded hdr = {
+		.tl = htons((type - 1) << 14 | len),
+		.prev = htons(prev),
+	};
 	int i, j;
 
+	if (len > WGT_MAX_LEN)
+		return WGT_NOGRP;
 	if (tx->grp_n && len > tx->par_size)
 		wgt_fec_close(f);
 	if (!tx->grp_n && !wgt_fec_begin(f, dn, len))
@@ -386,7 +392,7 @@ static u8 wgt_fec_add(struct wgt_flow *f, u32 dn, u8 type, const u8 *p, u32 len)
 		if (len > tx->grp_len)
 			memset(tx->par[j] + tx->grp_len, 0, len - tx->grp_len);
 		wgt_gf_muladd(tx->par[j], p, c, len);
-		wgt_gf_muladd(tx->par_hdr[j], hdr, c, 3);
+		wgt_gf_muladd(tx->par_hdr[j], (u8 *)&hdr, c, 4);
 	}
 	tx->grp_len = max_t(u32, tx->grp_len, len);
 	tx->t_grp = now_us();
@@ -402,6 +408,14 @@ static void wgt_slot_free(struct wgt_txslot *s)
 	s->queued = false;
 }
 
+static void wgt_fill_data(const struct wgt_tx *tx, struct wgt_hdr *h, u32 dn, u8 flags, u16 prev)
+{
+	put24(h->dn, dn);
+	h->c[0] = flags;
+	h->c[1] = wgt_rtt_enc(tx->cc.srtt);
+	put_unaligned_be16(prev, &h->c[2]);
+}
+
 static u8 wgt_psh(const struct wgt_tx *tx)
 {
 	/* GRO flushes on PSH, so only set it when nothing follows immediately */
@@ -409,10 +423,28 @@ static u8 wgt_psh(const struct wgt_tx *tx)
 }
 
 /*
+ * Link the packet behind the previous one of its inner flow. Small packets and
+ * flows that do not care are left out: they neither wait nor make others wait.
+ */
+static u16 wgt_chain(struct wgt_tx *tx, const struct sk_buff *skb, u8 type, u32 dn)
+{
+	u32 *last = &tx->chain[(skb->hash >> 1) & (ARRAY_SIZE(tx->chain) - 1)], d;
+
+	if (type != 4 || !READ_ONCE(wgt_p_ordered) || skb->len <= READ_ONCE(wgt_p_fastpass) ||
+	    ((skb->hash & 1) && READ_ONCE(wgt_p_classify)))
+		return 0;
+	d = dn - *last;
+	if (*last - tx->una >= dn - tx->una || d > U16_MAX)
+		d = 0;		/* predecessor already arrived */
+	*last = dn;
+	return d;
+}
+
+/*
  * Turn WireGuard's UDP packet into one of ours, in place. Consumes the skb on
  * failure.
  */
-static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type, bool app_limited)
+static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 {
 	int ihl = f->key.family == NFPROTO_IPV4 ? sizeof(struct iphdr) : sizeof(struct ipv6hdr);
 	int hdrs = ihl + sizeof(struct udphdr) + WGT_TYPELEN;
@@ -447,19 +479,23 @@ static bool wgt_emit_data(struct wgt_flow *f, struct sk_buff *skb, u8 type, bool
 		if (s->skb) {
 			skb_dst_drop(s->skb);
 			nf_reset_ct(s->skb);
-			/* we only reference the payload; headers stay private to skb */
-			__skb_header_release(s->skb);
+			/*
+			 * We only reference the payload: the headers stay private
+			 * to the outgoing skb. (__skb_header_release() must not be
+			 * used here, it presets the count and would lose the clone.)
+			 */
+			s->skb->nohdr = 1;
+			atomic_add(1 << SKB_DATAREF_SHIFT, &skb_shinfo(s->skb)->dataref);
 		}
 	}
-	pos = wgt_fec_add(f, dn, type, skb->data, skb->len);
+	s->prev = wgt_chain(tx, skb, type, dn);
+	pos = wgt_fec_add(f, dn, type, s->prev, skb->data, skb->len);
 
 	h = skb_push(skb, WGT_HLEN);
 	h->kt = WGT_K_DATA | type;
 	h->a = pos;
-	h->b = 0;
-	put24(h->dn, dn);
-	put24(h->c, min(tx->cc.srtt >> 3, 0xffffffu));
-	wgt_tx_account(f, h, skb->len, app_limited);
+	wgt_fill_data(tx, h, dn, 0, s->prev);
+	wgt_tx_account(f, h, skb->len);
 	wgt_seg_finish(f, skb, wgt_psh(tx), iph);
 	f->st.tx_data++;
 	if (tx->grp_n && tx->grp_n >= tx->grp_k)
@@ -484,11 +520,9 @@ static struct sk_buff *wgt_emit_retx(struct wgt_flow *f, u32 dn)
 	h = skb_put(skb, WGT_HLEN);
 	h->kt = WGT_K_DATA | s->type;
 	h->a = WGT_NOGRP;
-	h->b = WGT_F_RETX;
-	put24(h->dn, dn);
-	put24(h->c, min(tx->cc.srtt >> 3, 0xffffffu));
+	wgt_fill_data(tx, h, dn, WGT_F_RETX, s->prev);
 	skb_copy_bits(s->skb, 0, skb_put(skb, s->skb->len), s->skb->len);
-	wgt_tx_account(f, h, skb->len, false);
+	wgt_tx_account(f, h, skb->len);
 	wgt_seg_finish(f, skb, wgt_psh(tx), NULL);
 	skb->mark = tx->mark;
 	skb->priority = tx->priority;
@@ -509,7 +543,7 @@ static struct sk_buff *wgt_emit_parity(struct wgt_flow *f, struct sk_buff *skb)
 		kfree_skb(skb);
 		return NULL;
 	}
-	wgt_tx_account(f, (struct wgt_hdr *)skb->data, skb->len, false);
+	wgt_tx_account(f, (struct wgt_hdr *)skb->data, skb->len);
 	wgt_seg_finish(f, skb, wgt_psh(tx), NULL);
 	skb->mark = tx->mark;
 	skb->priority = tx->priority;
@@ -584,10 +618,15 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 		} else if ((skb = __skb_dequeue(&tx->synq)) ||
 			   (tx->fq && (skb = wgt_fq_dequeue(tx->fq, max(tx->cc.min_rtt / 4, 10000u),
 							    &f->st.q_drop)))) {
-			if (!wgt_emit_data(f, skb, WGT_CB(skb)->type,
-					   !(tx->fq && wgt_fq_len(tx->fq))))
+			if (!wgt_emit_data(f, skb, WGT_CB(skb)->type))
 				skb = NULL;
 		} else {
+			/*
+			 * Ran dry with room to send: until everything up to here
+			 * is acknowledged, delivery rates say more about the
+			 * application than about the path.
+			 */
+			tx->limited = tx->tn - 1;
 			more = false;
 		}
 		if (skb)
@@ -686,7 +725,7 @@ unsigned int wgt_tx(struct wgt_flow *f, struct sk_buff *skb, u8 type)
 	case WGT_ESTAB:
 		if ((!tx->fq || !wgt_fq_len(tx->fq)) && skb_queue_empty(&tx->parq) && skb_queue_empty(&tx->synq) &&
 		    tx->rtx_head == tx->rtx_tail && wgt_can_send(tx, ktime_get_ns())) {
-			if (!wgt_emit_data(f, skb, type, true))
+			if (!wgt_emit_data(f, skb, type))
 				break;
 			__skb_queue_tail(&out, skb);
 		} else if (type != 4 || !tx->fq) {
@@ -730,6 +769,8 @@ void wgt_tx_ack_in(struct wgt_flow *f, const struct wgt_ack *a, unsigned int len
 
 		if (tn != tx->cc.tn_acked && (s32)rtt > 0)
 			wgt_cc_rtt(&tx->cc, rtt, now);
+		if (tx->limited && seq_lt(tx->limited, tn))
+			tx->limited = 0;
 		wgt_cc_ack(&tx->cc, r, tn, ntohl(a->bytes), ntohl(a->pkts), ntohl(a->rx_us),
 			   tx->sent - r->sent, now);
 	}
@@ -765,27 +806,39 @@ void wgt_tx_ack_in(struct wgt_flow *f, const struct wgt_ack *a, unsigned int len
 
 /* ---- memory ----------------------------------------------------------------------------- */
 
-static int wgt_tx_rings(struct wgt_tx *n, u32 cap, gfp_t gfp)
+struct wgt_rings {
+	struct wgt_txslot *slot;
+	struct wgt_tnrec *rec;
+	u32 *rtxq;
+};
+
+static void wgt_rings_free(struct wgt_rings *r)
 {
-	n->slot = kvcalloc(cap, sizeof(*n->slot), gfp);
-	n->rec = kvcalloc(cap, sizeof(*n->rec), gfp);
-	n->rtxq = kvcalloc(cap, sizeof(*n->rtxq), gfp);
-	if (n->slot && n->rec && n->rtxq)
+	kvfree(r->slot);
+	kvfree(r->rec);
+	kvfree(r->rtxq);
+}
+
+static int wgt_rings_alloc(struct wgt_rings *r, u32 cap, gfp_t gfp)
+{
+	r->slot = kvcalloc(cap, sizeof(*r->slot), gfp);
+	r->rec = kvcalloc(cap, sizeof(*r->rec), gfp);
+	r->rtxq = kvcalloc(cap, sizeof(*r->rtxq), gfp);
+	if (r->slot && r->rec && r->rtxq)
 		return 0;
-	kvfree(n->slot);
-	kvfree(n->rec);
-	kvfree(n->rtxq);
+	wgt_rings_free(r);
 	return -ENOMEM;
 }
 
 int wgt_tx_alloc(struct wgt_tx *tx)
 {
-	if (wgt_tx_rings(tx, WGT_CAP_MIN, GFP_ATOMIC)) {
-		tx->slot = NULL;
-		tx->rec = NULL;
-		tx->rtxq = NULL;
+	struct wgt_rings r;
+
+	if (wgt_rings_alloc(&r, WGT_CAP_MIN, GFP_ATOMIC))
 		return -ENOMEM;
-	}
+	tx->slot = r.slot;
+	tx->rec = r.rec;
+	tx->rtxq = r.rtxq;
 	tx->cap = WGT_CAP_MIN;
 	tx->fq = wgt_fq_new(GFP_ATOMIC);
 	return tx->fq ? 0 : -ENOMEM;
@@ -794,31 +847,27 @@ int wgt_tx_alloc(struct wgt_tx *tx)
 /* Process context: double the window. */
 void wgt_tx_grow(struct wgt_flow *f)
 {
-	struct wgt_tx *tx = &f->tx, n = {};
+	struct wgt_tx *tx = &f->tx;
 	u32 cap = tx->cap * 2, i;
+	struct wgt_rings n;
 
-	if (cap > wgt_p_window || wgt_tx_rings(&n, cap, GFP_KERNEL))
+	if (cap > wgt_p_window || wgt_rings_alloc(&n, cap, GFP_KERNEL))
 		return;
 	spin_lock_bh(&tx->lock);
-	if (f->state == WGT_DEAD) {
-		spin_unlock_bh(&tx->lock);
-		goto out;
+	if (f->state == WGT_ESTAB) {
+		for (i = tx->una; i != tx->dn; i++)
+			n.slot[i & (cap - 1)] = tx->slot[i & (tx->cap - 1)];
+		for (i = tx->tn - tx->cap; i != tx->tn; i++)
+			n.rec[i & (cap - 1)] = tx->rec[i & (tx->cap - 1)];
+		for (i = tx->rtx_head; i != tx->rtx_tail; i++)
+			n.rtxq[i & (cap - 1)] = tx->rtxq[i & (tx->cap - 1)];
+		swap(tx->slot, n.slot);
+		swap(tx->rec, n.rec);
+		swap(tx->rtxq, n.rtxq);
+		tx->cap = cap;
 	}
-	for (i = tx->una; i != tx->dn; i++)
-		n.slot[i & (cap - 1)] = tx->slot[i & (tx->cap - 1)];
-	for (i = tx->tn - tx->cap; i != tx->tn; i++)
-		n.rec[i & (cap - 1)] = tx->rec[i & (tx->cap - 1)];
-	for (i = tx->rtx_head; i != tx->rtx_tail; i++)
-		n.rtxq[i & (cap - 1)] = tx->rtxq[i & (tx->cap - 1)];
-	swap(tx->slot, n.slot);
-	swap(tx->rec, n.rec);
-	swap(tx->rtxq, n.rtxq);
-	tx->cap = cap;
 	spin_unlock_bh(&tx->lock);
-out:
-	kvfree(n.slot);
-	kvfree(n.rec);
-	kvfree(n.rtxq);
+	wgt_rings_free(&n);
 }
 
 /* tx lock held; keeps synq, which has not been numbered yet */
@@ -834,6 +883,8 @@ void wgt_tx_reset(struct wgt_tx *tx)
 	tx->tlp_cnt = 0;
 	tx->grp_n = 0;
 	tx->pace_ns = 0;
+	tx->limited = 0;
+	memset(tx->chain, 0, sizeof(tx->chain));
 	wgt_cc_init(&tx->cc);
 }
 

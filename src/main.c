@@ -29,7 +29,7 @@ module_param_named(arq, wgt_p_arq, bool, 0644);
 MODULE_PARM_DESC(arq, "Repair losses by retransmission");
 bool wgt_p_ordered = true;
 module_param_named(ordered, wgt_p_ordered, bool, 0644);
-MODULE_PARM_DESC(ordered, "Deliver in order, holding packets while a hole is being repaired");
+MODULE_PARM_DESC(ordered, "Keep the order within each inner flow while a hole is being repaired");
 int wgt_p_fec = 1;
 module_param_named(fec, wgt_p_fec, int, 0644);
 MODULE_PARM_DESC(fec, "Forward error correction: 0 off, 1 adaptive, N>1 fixed N parity packets per group");
@@ -42,12 +42,15 @@ MODULE_PARM_DESC(fec_flush_us, "Close a partial FEC group after this idle time")
 bool wgt_p_pace = true;
 module_param_named(pace, wgt_p_pace, bool, 0644);
 MODULE_PARM_DESC(pace, "Bandwidth estimation, pacing and fair queueing in front of the bottleneck");
+bool wgt_p_classify = true;
+module_param_named(classify, wgt_p_classify, bool, 0644);
+MODULE_PARM_DESC(classify, "Look at packets entering the tunnel: only TCP and QUIC need in-order delivery");
 int wgt_p_hold_ms = 600;
 module_param_named(hold_ms, wgt_p_hold_ms, int, 0644);
 MODULE_PARM_DESC(hold_ms, "Upper bound for holding packets behind a hole");
 int wgt_p_fastpass = 512;
 module_param_named(fastpass, wgt_p_fastpass, int, 0644);
-MODULE_PARM_DESC(fastpass, "Packets up to this size are never held behind a hole");
+MODULE_PARM_DESC(fastpass, "Packets up to this size never wait for others");
 bool wgt_p_auto_mtu = true;
 module_param_named(auto_mtu, wgt_p_auto_mtu, bool, 0644);
 MODULE_PARM_DESC(auto_mtu, "Lower the WireGuard interface MTU when the path needs it");
@@ -82,7 +85,7 @@ static LIST_HEAD(wgt_devs);	/* writers hold RTNL */
 
 static bool wgt_dev_is_wg(const struct net_device *dev)
 {
-	const struct rtnl_link_ops *ops = dev->rtnl_link_ops;
+	const struct rtnl_link_ops *ops = dev ? dev->rtnl_link_ops : NULL;
 
 	return ops && !strcmp(ops->kind, "wireguard");
 }
@@ -199,6 +202,27 @@ void wgt_clamp_mtu(void *wg, u16 mss)
 
 /* ---- hooks ---------------------------------------------------------------- */
 
+/*
+ * A plaintext packet is about to enter a WireGuard interface. After encryption
+ * nobody can tell a video call from a download, but WireGuard carries the flow
+ * hash over; its lowest bit takes the answer to the only question we have:
+ * does this flow mind reordering?
+ */
+static void wgt_classify(struct sk_buff *skb, u8 pf)
+{
+	int off = pf == NFPROTO_IPV4 ? ip_hdrlen(skb) : sizeof(struct ipv6hdr);
+	u8 proto = pf == NFPROTO_IPV4 ? ip_hdr(skb)->protocol : ipv6_hdr(skb)->nexthdr;
+	bool unordered = proto == IPPROTO_UDP || proto == IPPROTO_ICMP || proto == IPPROTO_ICMPV6;
+
+	if (proto == IPPROTO_UDP) {
+		__be16 _p[2], *p = skb_header_pointer(skb, off, sizeof(_p), _p);
+
+		if (p && (p[0] == htons(443) || p[1] == htons(443)))
+			unordered = false;	/* QUIC reacts to reordering like TCP does */
+	}
+	__skb_set_sw_hash(skb, (skb_get_hash(skb) & ~1u) | unordered, true);
+}
+
 /* Returns the message type or 0. */
 static u8 wgt_msg_type(u32 word, unsigned int len)
 {
@@ -299,6 +323,10 @@ static unsigned int wgt_out4(void *priv, struct sk_buff *skb, const struct nf_ho
 {
 	const struct iphdr *iph = ip_hdr(skb);
 
+	if (wgt_dev_is_wg(state->out) && READ_ONCE(wgt_p_classify)) {
+		wgt_classify(skb, NFPROTO_IPV4);
+		return NF_ACCEPT;
+	}
 	if (iph->protocol != IPPROTO_UDP || iph->ihl != 5)
 		return NF_ACCEPT;
 	return wgt_out(skb, state, sizeof(*iph));
@@ -306,6 +334,10 @@ static unsigned int wgt_out4(void *priv, struct sk_buff *skb, const struct nf_ho
 
 static unsigned int wgt_out6(void *priv, struct sk_buff *skb, const struct nf_hook_state *state)
 {
+	if (wgt_dev_is_wg(state->out) && READ_ONCE(wgt_p_classify)) {
+		wgt_classify(skb, NFPROTO_IPV6);
+		return NF_ACCEPT;
+	}
 	if (ipv6_hdr(skb)->nexthdr != IPPROTO_UDP)
 		return NF_ACCEPT;
 	return wgt_out(skb, state, sizeof(struct ipv6hdr));

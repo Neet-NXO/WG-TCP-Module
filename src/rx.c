@@ -162,6 +162,7 @@ static void wgt_miss_add(struct wgt_rx *rx, u32 dn, u32 now)
 	s->skb = NULL;
 	s->t_miss = now;
 	s->nacks = 0;
+	s->waiter = WGT_NIL;
 	s->next = WGT_NIL;
 	s->prev = rx->miss_tail;
 	if (rx->miss_tail != WGT_NIL)
@@ -185,7 +186,30 @@ static void wgt_miss_del(struct wgt_rx *rx, struct wgt_rxslot *s)
 	rx->nmiss--;
 }
 
-/* Move everything that is now in order to the ready queue. */
+/*
+ * WireGuard forgets counters that are 8k behind the newest one. Never let other
+ * flows run so far ahead of a hole that its repair would be rejected.
+ */
+#define WGT_AHEAD	6000
+
+/* s was delivered or given up: release what waited for it, along the chain. */
+static void wgt_rx_release(struct wgt_rx *rx, struct wgt_rxslot *s)
+{
+	while (s->waiter != WGT_NIL) {
+		u16 i = s->waiter;
+
+		s->waiter = WGT_NIL;
+		s = &rx->slot[i];
+		if (s->state != WGT_S_HELD || ((i - rx->next) & (rx->cap - 1)) >= WGT_AHEAD)
+			break;
+		__skb_queue_tail(&rx->ready, s->skb);
+		s->skb = NULL;
+		s->state = WGT_S_DONE;
+		rx->nheld--;
+	}
+}
+
+/* Move the edge of the contiguous range. */
 static void wgt_rx_advance(struct wgt_rx *rx)
 {
 	while (rx->next != rx->high) {
@@ -193,13 +217,14 @@ static void wgt_rx_advance(struct wgt_rx *rx)
 
 		if (s->state == WGT_S_MISSING)
 			break;
-		if (s->state == WGT_S_HELD) {
+		rx->next++;
+		if (s->state == WGT_S_HELD) {	/* only waited because of WGT_AHEAD */
 			__skb_queue_tail(&rx->ready, s->skb);
 			s->skb = NULL;
 			s->state = WGT_S_DONE;
 			rx->nheld--;
+			wgt_rx_release(rx, s);
 		}
-		rx->next++;
 	}
 }
 
@@ -209,6 +234,7 @@ static void wgt_rx_giveup(struct wgt_flow *f, struct wgt_rxslot *s)
 	s->state = WGT_S_GAVEUP;
 	f->rx.lost++;
 	f->st.rx_lost++;
+	wgt_rx_release(&f->rx, s);
 }
 
 /* Everything before dn is no longer worth waiting for. */
@@ -234,10 +260,10 @@ enum { WGT_V_DROP, WGT_V_HELD, WGT_V_DELIVER };
 enum { WGT_SRC_WIRE, WGT_SRC_RETX, WGT_SRC_FEC };
 
 /* Classify an arrived or rebuilt packet. HELD means the skb was consumed. */
-static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u8 type, u32 len, int src)
+static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u16 prev, int src)
 {
 	struct wgt_rx *rx = &f->rx;
-	struct wgt_rxslot *s;
+	struct wgt_rxslot *s, *p;
 	u32 now = now_us();
 
 	if (seq_lt(dn, rx->next)) {
@@ -264,6 +290,7 @@ static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u8 typ
 		while (rx->high != dn)
 			wgt_miss_add(rx, rx->high++, now);
 		rx->high++;
+		s->waiter = WGT_NIL;
 	} else {
 		if (s->state != WGT_S_MISSING) {
 			f->st.rx_dup++;
@@ -281,26 +308,28 @@ static int wgt_rx_insert(struct wgt_flow *f, u32 dn, struct sk_buff *skb, u8 typ
 		}
 	}
 	s->skb = NULL;
-	s->state = WGT_S_DONE;
-	if (dn == rx->next) {
-		if (skb_queue_empty(&rx->ready)) {
-			rx->next++;
-			if (rx->next == rx->high || wgt_slot(rx, rx->next)->state == WGT_S_MISSING)
-				return WGT_V_DELIVER;	/* nothing behind it */
-			rx->next--;
-		}
+	p = prev ? wgt_slot(rx, dn - prev) : NULL;
+	if ((p && !seq_lt(dn - prev, rx->next) && (p->state == WGT_S_MISSING || p->state == WGT_S_HELD)) ||
+	    dn - rx->next >= WGT_AHEAD) {
 		s->skb = skb;
 		s->state = WGT_S_HELD;
 		rx->nheld++;
-		wgt_rx_advance(rx);
+		f->st.rx_held++;
+		if (p)
+			p->waiter = dn & (rx->cap - 1);
 		return WGT_V_HELD;
 	}
-	if (!READ_ONCE(wgt_p_ordered) || type != 4 || len <= READ_ONCE(wgt_p_fastpass))
-		return WGT_V_DELIVER;
-	s->skb = skb;
-	s->state = WGT_S_HELD;
-	rx->nheld++;
-	f->st.rx_held++;
+	s->state = WGT_S_DONE;
+	if (skb_queue_empty(&rx->ready) && s->waiter == WGT_NIL) {
+		wgt_rx_advance(rx);
+		if (skb_queue_empty(&rx->ready))
+			return WGT_V_DELIVER;	/* nothing behind it */
+		__skb_queue_head(&rx->ready, skb);
+		return WGT_V_HELD;
+	}
+	__skb_queue_tail(&rx->ready, skb);
+	wgt_rx_release(rx, s);
+	wgt_rx_advance(rx);
 	return WGT_V_HELD;
 }
 
@@ -362,7 +391,8 @@ static struct wgt_grp *wgt_grp_get(struct wgt_rx *rx, u32 base)
 static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 {
 	u8 m[WGT_MMAX][WGT_MMAX], inv[WGT_MMAX][WGT_MMAX];
-	u8 miss[WGT_MMAX], row[WGT_MMAX], hdr[3];
+	u8 miss[WGT_MMAX], row[WGT_MMAX];
+	struct wgt_coded hdr;
 	struct wgt_rx *rx = &f->rx;
 	int i, j, e = 0, r = 0;
 	u8 *buf;
@@ -394,13 +424,12 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 	/* strip the known packets from the parity, leaving a system in the lost ones */
 	for (r = 0; r < e; r++) {
 		for (i = 0; i < g->k; i++) {
-			u8 h[3] = { g->type[i], g->len[i] >> 8, g->len[i] };
 			u8 c = wgt_gf_coef(row[r], i);
 
 			if (!(g->got & BIT(i)))
 				continue;
 			wgt_gf_muladd(g->par[row[r]], g->sym[i], c, min(g->len[i], g->plen));
-			wgt_gf_muladd(g->phdr[row[r]], h, c, 3);
+			wgt_gf_muladd(g->phdr[row[r]], (u8 *)&g->hdr[i], c, 4);
 		}
 	}
 	for (i = 0; i < e; i++) {
@@ -413,15 +442,15 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 		    (rx->high - dn >= rx->cap || (s->state != WGT_S_MISSING && s->state != WGT_S_GAVEUP)))
 			continue;	/* a retransmission was faster */
 		memset(buf, 0, g->plen);
-		memset(hdr, 0, sizeof(hdr));
+		memset(&hdr, 0, sizeof(hdr));
 		for (r = 0; r < e; r++) {
 			wgt_gf_muladd(buf, g->par[row[r]], inv[i][r], g->plen);
-			wgt_gf_muladd(hdr, g->phdr[row[r]], inv[i][r], 3);
+			wgt_gf_muladd((u8 *)&hdr, g->phdr[row[r]], inv[i][r], 4);
 		}
-		len = hdr[1] << 8 | hdr[2];
-		if (hdr[0] < 1 || hdr[0] > 4 || len > g->plen)
+		len = ntohs(hdr.tl) & WGT_MAX_LEN;
+		if (len > g->plen)
 			continue;
-		skb = wgt_build_udp(f, hdr[0], buf, len, ifindex);
+		skb = wgt_build_udp(f, (ntohs(hdr.tl) >> 14) + 1, buf, len, ifindex);
 		if (!skb)
 			continue;
 		if (seq_lt(dn, rx->high) && s->state == WGT_S_MISSING) {
@@ -432,7 +461,7 @@ static void wgt_grp_solve(struct wgt_flow *f, struct wgt_grp *g, int ifindex)
 			else
 				rx->fec_lag -= (rx->fec_lag - lag) / 16;
 		}
-		switch (wgt_rx_insert(f, dn, skb, hdr[0], len, WGT_SRC_FEC)) {
+		switch (wgt_rx_insert(f, dn, skb, ntohs(hdr.prev), WGT_SRC_FEC)) {
 		case WGT_V_DELIVER:
 			__skb_queue_tail(&rx->ready, skb);
 			break;
@@ -449,7 +478,7 @@ out:
 	wgt_grp_clear(g);
 }
 
-static void wgt_grp_data(struct wgt_flow *f, u32 dn, u8 pos, u8 type, const struct sk_buff *skb, int off)
+static void wgt_grp_data(struct wgt_flow *f, u32 dn, u8 pos, u8 type, u16 prev, const struct sk_buff *skb, int off)
 {
 	struct wgt_grp *g;
 	u32 len = skb->len - off;
@@ -464,7 +493,8 @@ static void wgt_grp_data(struct wgt_flow *f, u32 dn, u8 pos, u8 type, const stru
 		return;
 	skb_copy_bits(skb, off, g->sym[pos], len);
 	g->len[pos] = len;
-	g->type[pos] = type;
+	g->hdr[pos].tl = htons((type - 1) << 14 | len);
+	g->hdr[pos].prev = htons(prev);
 	g->got |= BIT(pos);
 	if (g->k)
 		wgt_grp_solve(f, g, WGT_CB(skb)->ifindex);
@@ -474,20 +504,19 @@ static void wgt_grp_parity(struct wgt_flow *f, const struct wgt_hdr *h, u32 base
 {
 	struct wgt_grp *g;
 	u32 len = skb->len - off;
+	u8 row = h->a >> 5, k = (h->a & 31) + 1;
 
-	if (h->a >= WGT_MMAX || !h->b || h->b > WGT_KMAX)
-		return;
 	g = wgt_grp_get(&f->rx, base);
-	if (!g || g->done || g->pgot & BIT(h->a) || (g->k && (g->k != h->b || g->plen != len)))
+	if (!g || g->done || g->pgot & BIT(row) || (g->k && (g->k != k || g->plen != len)))
 		return;
-	g->par[h->a] = kmalloc(max(len, 1u), GFP_ATOMIC);
-	if (!g->par[h->a])
+	g->par[row] = kmalloc(max(len, 1u), GFP_ATOMIC);
+	if (!g->par[row])
 		return;
-	skb_copy_bits(skb, off, g->par[h->a], len);
-	memcpy(g->phdr[h->a], h->c, 3);
-	g->k = h->b;
+	skb_copy_bits(skb, off, g->par[row], len);
+	memcpy(g->phdr[row], h->c, 4);
+	g->k = k;
 	g->plen = len;
-	g->pgot |= BIT(h->a);
+	g->pgot |= BIT(row);
 	wgt_grp_solve(f, g, WGT_CB(skb)->ifindex);
 }
 
@@ -717,25 +746,25 @@ unsigned int wgt_rx(struct wgt_flow *f, struct sk_buff *skb, int ihl, bool may_i
 
 	if (WGT_IS_DATA(h.kt)) {
 		u8 type = h.kt & 0x0f;
-		u32 rtt = get24(h.c) << 3;
+		u32 rtt = wgt_rtt_dec(h.c[1]);
+		u16 prev = get_unaligned_be16(&h.c[2]);
 
 		wgt_rx_tn(rx, &h, plen);
 		if (rtt)
 			rx->rtt = rtt;
 		dn = expand24(rx->high, get24(h.dn));
 		f->st.rx_data++;
-		if (h.b & WGT_F_RETX)
+		if (h.c[0] & WGT_F_RETX)
 			f->st.rx_retx++;
 		if (h.a != WGT_NOGRP) {
 			rx->fec_on = true;
 			rx->t_fec = now_us();
-			wgt_grp_data(f, dn, h.a, type, skb, off);
+			wgt_grp_data(f, dn, h.a, type, prev, skb, off);
 		} else if (rx->fec_on && now_us() - rx->t_fec > USEC_PER_SEC) {
 			rx->fec_on = false;
 		}
 		wgt_decap(f, skb, ihl, thl, type);
-		verdict = wgt_rx_insert(f, dn, skb, type, plen,
-					h.b & WGT_F_RETX ? WGT_SRC_RETX : WGT_SRC_WIRE);
+		verdict = wgt_rx_insert(f, dn, skb, prev, h.c[0] & WGT_F_RETX ? WGT_SRC_RETX : WGT_SRC_WIRE);
 		if (verdict == WGT_V_DELIVER && (!may_inline || rx->draining)) {
 			__skb_queue_tail(&rx->ready, skb);
 			verdict = WGT_V_HELD;

@@ -37,11 +37,22 @@
  */
 struct wgt_hdr {
 	u8 kt;		/* WGT_K_*, DATA includes the WireGuard message type */
-	u8 a;		/* DATA: position in FEC group or WGT_NOGRP; PARITY: row */
-	u8 b;		/* DATA: flags; PARITY: group size */
+	u8 a;		/* DATA: position in FEC group or WGT_NOGRP; PARITY: row << 5 | size - 1 */
 	u8 tn[3];	/* transmission number, unique per packet on the wire */
 	u8 dn[3];	/* DATA: data number; PARITY: data number of group start */
-	u8 c[3];	/* DATA: sender's srtt / 8us; PARITY: coded {type, len} */
+	/*
+	 * DATA: flags, sender's srtt (wgt_rtt_enc()), and the distance to the
+	 * previous packet of the same inner flow: the receiver keeps order only
+	 * along these chains, 0 means deliver at once.
+	 * PARITY: coded struct wgt_coded of the group.
+	 */
+	u8 c[4];
+} __packed;
+
+/* What a parity packet restores besides the payload. */
+struct wgt_coded {
+	__be16 tl;		/* message type - 1 (2 bits), length (14 bits) */
+	__be16 prev;
 } __packed;
 
 #define WGT_HLEN	((int)sizeof(struct wgt_hdr))
@@ -55,6 +66,7 @@ struct wgt_hdr {
 #define WGT_IS_DATA(kt)	((kt) > WGT_K_DATA && (kt) <= (WGT_K_DATA | 4))
 
 #define WGT_NOGRP	0xff
+#define WGT_MAX_LEN	0x3fff
 #define WGT_F_RETX	0x01
 
 struct wgt_ack {
@@ -110,6 +122,21 @@ static inline u32 expand24(u32 ref, u32 v)
 	return ref + d;
 }
 
+/* srtt in one byte: 5 bit exponent, 3 bit mantissa */
+static inline u8 wgt_rtt_enc(u32 us)
+{
+	int e = fls(us >> 3);
+
+	return e << 3 | (e ? (us >> (e - 1)) & 7 : us & 7);
+}
+
+static inline u32 wgt_rtt_dec(u8 v)
+{
+	int e = v >> 3;
+
+	return e ? (8u | (v & 7)) << (e - 1) : v & 7;
+}
+
 static inline bool seq_lt(u32 a, u32 b)
 {
 	return (s32)(a - b) < 0;
@@ -123,7 +150,7 @@ static inline u32 now_us(void)
 /* ---- FEC ---------------------------------------------------------------- */
 
 #define WGT_KMAX	32
-#define WGT_MMAX	12
+#define WGT_MMAX	8
 
 void wgt_gf_init(void);
 void wgt_gf_muladd(u8 *dst, const u8 *src, u8 c, unsigned int len);
@@ -150,6 +177,7 @@ struct wgt_stats {
 struct wgt_txslot {
 	struct sk_buff *skb;	/* message without its type word */
 	u32 t_tx;		/* last transmission */
+	u16 prev;		/* chain, as in the header */
 	u8 type;
 	u8 nretx;
 	bool queued;		/* sits in the retransmit fifo */
@@ -163,25 +191,42 @@ struct wgt_tnrec {
 	bool app_limited;
 };
 
+/* minimum over the last one to two windows */
+struct wgt_min {
+	u32 cur, prev, at;
+	bool valid;
+};
+
 struct wgt_cc {
-	u32 srtt, rttvar, min_rtt, min_rtt_at;	/* us */
+	u32 srtt, rttvar, min_rtt;		/* us */
+	struct wgt_min rtt_min;
+	/*
+	 * One-way delay to the peer, on two unrelated clocks: only differences
+	 * mean anything. Unlike the round trip it does not see queues on the
+	 * way back.
+	 */
+	struct wgt_min owd_min;
+	u32 owd_last, owd_jitter;
+	u32 low_at;				/* last time the path was seen empty */
 	u32 delivered, dtime;			/* peer's rx byte counter / clock */
-	u32 tn_acked, pkts_acked;
+	u32 tn_acked;
 	u32 sent_acked;				/* rec.sent of tn_acked */
 	u32 round, round_end;
-	bool round_start;
+	u32 r_owd, r_samples, r_bw;		/* gathered during this round */
+	bool queue;				/* standing queue in the last round */
 	struct minmax bw;			/* KB/s */
-	u32 full_bw;
-	u8 full_cnt;
 	u8 mode;
 	u8 cycle;
 	u32 cycle_at;
 	u32 probe_rtt_done;
 	u64 rate;				/* pacing, bytes/s, 0 = unpaced */
 	u32 cwnd;				/* bytes */
-	/* loss estimator, 1/65536 */
-	u32 loss, loss_max;
-	u32 l_tn, l_pkts;
+	/* loss estimators, 1/65536 */
+	u32 loss;				/* everything */
+	u32 link_loss;				/* without a queue around */
+	u32 l_tn, l_pkts, l_at;
+	u64 l_owd;				/* sum of samples in this window */
+	u32 l_n;
 };
 
 #define WGT_FQ_BUCKETS	64
@@ -218,14 +263,15 @@ struct wgt_tx {
 
 	/* FEC encoder */
 	u8 *par[WGT_MMAX];
-	u8 par_hdr[WGT_MMAX][3];
+	u8 par_hdr[WGT_MMAX][4];
 	u32 grp_base;
 	u8 grp_n, grp_k, grp_m;
 	u16 grp_len;
 	u32 t_grp;			/* last packet added */
 	u32 par_size;
-	u32 pps_us;			/* smoothed data packet spacing */
-	u32 t_data;
+
+	u32 chain[256];			/* last ordered dn per inner flow hash */
+	u32 limited;			/* tn after which the sender ran dry, 0: it did not */
 
 	struct wgt_cc cc;
 };
@@ -238,6 +284,7 @@ struct wgt_rxslot {
 	struct sk_buff *skb;
 	u32 t_miss, t_nack;
 	u16 prev, next;		/* missing list, by slot index */
+	u16 waiter;		/* the packet whose chain continues here, if it is waiting */
 	u8 state, nacks;
 };
 
@@ -250,10 +297,10 @@ struct wgt_grp {
 	bool used, done;
 	u16 plen;
 	u16 len[WGT_KMAX];
-	u8 type[WGT_KMAX];
+	struct wgt_coded hdr[WGT_KMAX];
 	u8 *sym[WGT_KMAX];
 	u8 *par[WGT_MMAX];
-	u8 phdr[WGT_MMAX][3];
+	u8 phdr[WGT_MMAX][4];
 };
 
 #define WGT_GRPS	32
@@ -325,11 +372,12 @@ struct wgt_skb_cb {
 		u32 ifindex;
 	};
 	u8 type;
+	bool unordered;
 };
 #define WGT_CB(skb) ((struct wgt_skb_cb *)(skb)->cb)
 
 /* params */
-extern bool wgt_p_arq, wgt_p_ordered, wgt_p_pace, wgt_p_auto_mtu;
+extern bool wgt_p_arq, wgt_p_ordered, wgt_p_classify, wgt_p_pace, wgt_p_auto_mtu;
 extern int wgt_p_fec, wgt_p_fec_k, wgt_p_fec_flush_us, wgt_p_hold_ms, wgt_p_fastpass,
 	   wgt_p_idle_s, wgt_p_window;
 extern struct workqueue_struct *wgt_wq;
@@ -390,9 +438,11 @@ struct sk_buff *wgt_fq_dequeue(struct wgt_fq *q, u32 target_us, u64 *drops);
 
 /* cc.c */
 void wgt_cc_init(struct wgt_cc *cc);
+void wgt_cc_idle(struct wgt_cc *cc);
 void wgt_cc_rtt(struct wgt_cc *cc, u32 rtt, u32 now);
 void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *rec, u32 tn, u32 bytes, u32 pkts, u32 rx_us,
 		u32 inflight, u32 now);
+u32 wgt_cc_qdelay(const struct wgt_cc *cc);
 const char *wgt_cc_mode(const struct wgt_cc *cc);
 
 /* rx.c */
