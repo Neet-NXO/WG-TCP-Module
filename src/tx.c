@@ -14,6 +14,16 @@
 #include "wg_tcp.h"
 
 #define WGT_SYNQ_MAX	256
+
+/*
+ * Accepted odds, in 1/1000, that a FEC group loses more than its parity covers
+ * and needs a retransmission. Parity costs nothing while the link has room, so
+ * be generous then; on a full link it competes with the data.
+ */
+#define WGT_FEC_MISS_IDLE	5
+#define WGT_FEC_MISS_BUSY	200
+/* send retransmissions twice above this loss rate, 1/1000 */
+#define WGT_DUP_LOSS		10
 #define WGT_CAP_MIN	512
 
 /* ---- packet construction ---------------------------------------------------- */
@@ -307,8 +317,8 @@ static int wgt_fec_m(struct wgt_flow *f, int k)
 	if (abs((s32)(p - tx->fec_p)) > tx->fec_p / 16) {
 		tx->fec_p = p;
 		for (i = 1; i <= WGT_KMAX; i++) {
-			tx->fec_m[0][i] = wgt_fec_parity(i, p, wgt_p_tb * 65536 / 1000);
-			tx->fec_m[1][i] = wgt_fec_parity(i, p, wgt_p_tl * 65536 / 1000);
+			tx->fec_m[0][i] = wgt_fec_parity(i, p, WGT_FEC_MISS_BUSY * 65536 / 1000);
+			tx->fec_m[1][i] = wgt_fec_parity(i, p, WGT_FEC_MISS_IDLE * 65536 / 1000);
 		}
 	}
 	return tx->fec_m[!!tx->limited][k];
@@ -553,7 +563,7 @@ static struct sk_buff *wgt_emit_retx(struct wgt_flow *f, u32 dn)
 	if (s->nretx < 255)
 		s->nretx++;
 	/* a repair that gets lost costs another round trip: send two where that is likely */
-	if (!s->dup && tx->cc.link_loss > 65536 / 1000 * wgt_p_dup) {
+	if (!s->dup && tx->cc.link_loss > 65536 * WGT_DUP_LOSS / 1000) {
 		wgt_rtx_add(tx, dn);
 		s->dup = s->queued;
 	} else {
@@ -626,6 +636,16 @@ static void wgt_tx_arm(struct wgt_flow *f, u64 at)
 	hrtimer_start(&tx->timer, ns_to_ktime(at), HRTIMER_MODE_ABS_SOFT);
 }
 
+/*
+ * Standing queue granted to an inner flow. Flows are isolated from each other,
+ * so this only delays the bulk sender that builds it, and loss based senders
+ * need about a round trip of it to keep the link busy after backing off.
+ */
+static u32 wgt_qtarget(const struct wgt_tx *tx)
+{
+	return clamp(tx->cc.min_rtt, 10000u, 150000u);
+}
+
 /* Send whatever pacing and window allow, then arm the timer for the rest. */
 void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 {
@@ -643,8 +663,7 @@ void wgt_tx_run(struct wgt_flow *f, struct sk_buff_head *out)
 		} else if ((skb = __skb_dequeue(&tx->parq))) {
 			skb = wgt_emit_parity(f, skb);
 		} else if ((skb = __skb_dequeue(&tx->synq)) ||
-			   (tx->fq && (skb = wgt_fq_dequeue(tx->fq, max(tx->cc.min_rtt / 4, 10000u),
-							    &f->st.q_drop)))) {
+			   (tx->fq && (skb = wgt_fq_dequeue(tx->fq, wgt_qtarget(tx), &f->st.q_drop)))) {
 			if (!wgt_emit_data(f, skb, WGT_CB(skb)->type))
 				skb = NULL;
 		} else if (wgt_rtx_next(tx, &dn, true)) {

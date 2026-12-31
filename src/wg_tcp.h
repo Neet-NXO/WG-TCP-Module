@@ -239,7 +239,7 @@ struct wgt_cc {
 	bool smooth;				/* bursts get lost */
 };
 
-#define WGT_FQ_BUCKETS	64
+#define WGT_FQ_BUCKETS	128
 
 struct wgt_fq;
 
@@ -391,7 +391,6 @@ struct wgt_skb_cb {
 
 /* params */
 extern bool wgt_p_arq, wgt_p_ordered, wgt_p_classify, wgt_p_pace, wgt_p_auto_mtu;
-extern int wgt_p_tl, wgt_p_tb, wgt_p_dup;
 extern int wgt_p_fec, wgt_p_fec_k, wgt_p_fec_flush_us, wgt_p_hold_ms, wgt_p_fastpass,
 	   wgt_p_idle_s, wgt_p_window;
 extern struct workqueue_struct *wgt_wq;
