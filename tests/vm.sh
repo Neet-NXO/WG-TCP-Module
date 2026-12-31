@@ -3,12 +3,12 @@
 # Two real machines (QEMU, no KVM needed) with stock distribution kernels, one
 # WireGuard tunnel, wg_tcp loaded on both ends.
 #
-#   tests/vm.sh <kver-server> <kver-client> [loss%] [delay-ms]
+#   tests/vm.sh <kver-server> <kver-client> [loss%] [delay-ms] [module parameters]
 #
 # Kernels are looked up as $ROOT/boot/vmlinuz-<kver>, $ROOT/lib/modules/<kver>;
 # the module as src/build-<kver without -generic>/wg_tcp.ko.
 set -euo pipefail
-KS=$1 KC=$2 LOSS=${3:-3} DELAY=${4:-20}
+KS=$1 KC=$2 LOSS=${3:-3} DELAY=${4:-20} OPTS=${5:-}
 ROOT=${WGT_VM_ROOT:-/opt/kbuild/ubuntu}
 HERE=$(cd "$(dirname "$0")" && pwd)
 WORK=${WGT_VM_WORK:-$(mktemp -d)}
@@ -20,7 +20,7 @@ mkinitrd() {	# kver outfile
 	rm -rf "$d"
 	mkdir -p "$d"/{bin,sbin,proc,sys,dev,run,tmp,etc,lib,lib64,usr/lib,usr/bin,usr/sbin}
 	cp /bin/busybox "$d/bin/busybox"
-	for b in $(which ip wg iperf3 ping tc kmod nft ethtool); do
+	for b in $(which ss ip wg iperf3 ping tc kmod nft ethtool); do
 		b=$(readlink -f "$b")
 		install -D "$b" "$d/$b"
 		ldd "$b" 2>/dev/null | grep -oE '/[^ ]+' | while read -r l; do install -D "$(readlink -f "$l")" "$d/$l"; done
@@ -46,7 +46,7 @@ boot() {	# role kver netdev
 	local kernel=$ROOT/boot/vmlinuz-$2
 	timeout "${WGT_VM_TIMEOUT:-420}" qemu-system-x86_64 -machine q35 -accel tcg,thread=multi -cpu max -smp "${WGT_VM_CPUS:-2}" -m 1024 \
 		-nographic -no-reboot -kernel "$kernel" -initrd "$WORK/initrd-$2" \
-		-append "console=ttyS0 quiet panic=-1 oops=panic role=$1 loss=$LOSS delay=$DELAY mitigations=off" \
+		-append "console=ttyS0 quiet panic=-1 oops=panic role=$1 loss=$LOSS delay=$DELAY opts=${OPTS// /,} trace=${WGT_VM_TRACE:-} mitigations=off" \
 		-netdev "$3" -device "virtio-net-pci,netdev=n0,mac=52:54:00:00:00:0$([ "$1" = server ] && echo 1 || echo 2)" \
 		>"$WORK/$1.log" 2>&1 </dev/null
 }

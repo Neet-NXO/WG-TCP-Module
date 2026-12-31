@@ -16,7 +16,7 @@
  *  - A queue that does not shrink while we hold back (DRAIN) belongs to
  *    somebody else. Insisting on an empty one would mean to starve next to a
  *    greedy download, so leave the competition to the inner flows, as plain
- *    WireGuard does.
+ *    WireGuard does. A path that simply got longer looks the same.
  *
  * Queues are recognised by one-way delay, on two unrelated clocks, so that
  * congestion on the way back is not mistaken for our own. Rates are measured
@@ -315,6 +315,9 @@ static void wgt_cc_step(struct wgt_cc *cc, const struct wgt_tnrec *r, bool round
 				wgt_cc_idle(cc);
 				cc->foreign = true;
 				cc->test_at = now;
+				/* or the path got longer; either way this is the floor for now */
+				cc->owd_min.valid = false;
+				cc->rtt_min.valid = false;
 				break;
 			}
 			cc->foreign_known = q == WGT_Q_OURS;
@@ -374,7 +377,8 @@ void wgt_cc_ack(struct wgt_cc *cc, const struct wgt_tnrec *r, u32 tn, u32 bytes,
 	if ((r->dtime || r->delivered) && us >= max(cc->min_rtt / 2, 500u) && us < 10 * USEC_PER_SEC)
 		kbs = wgt_kbs(bytes - r->delivered, us);
 	cc->r_bw = max(cc->r_bw, kbs);
-	if (kbs && !r->app_limited && !cc->capped)
+	/* a sender that did not try proves nothing, except that this much is possible */
+	if (kbs && !cc->capped && (!r->app_limited || (cc->mode != WGT_CC_STARTUP && kbs > minmax_get(&cc->bw))))
 		minmax_running_max(&cc->bw, WGT_BW_ROUNDS, cc->round, kbs);
 	round = !seq_lt(r->delivered, cc->round_end);
 	if (round) {
