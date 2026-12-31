@@ -388,7 +388,6 @@ static struct wgt_grp *wgt_grp_get(struct wgt_rx *rx, u32 base)
 	memset(victim, 0, sizeof(*victim));
 	victim->used = true;
 	victim->base = base;
-	victim->t_first = rx->us;
 	return victim;
 }
 
@@ -654,6 +653,7 @@ static u32 wgt_hold(const struct wgt_flow *f)
  * while the stack runs; only one CPU at a time does this, so order survives.
  */
 static void wgt_rx_drain(struct wgt_flow *f)
+	__must_hold(&f->rx.lock)
 {
 	struct wgt_rx *rx = &f->rx;
 	struct sk_buff_head q;

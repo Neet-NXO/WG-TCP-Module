@@ -321,7 +321,6 @@ struct wgt_rxslot {
 
 struct wgt_grp {
 	u32 base;
-	u32 t_first;
 	u32 got;		/* data bitmap */
 	u16 pgot;		/* parity bitmap */
 	u8 k;			/* 0: not known yet */
@@ -364,7 +363,6 @@ struct wgt_rx {
 	u32 t_fec;		/* last parity arrival */
 	u32 fec_lag;		/* how long a hole waits for its parity, us */
 	bool fec_on;
-	bool grown;
 };
 
 struct wgt_flow {
@@ -406,7 +404,6 @@ struct wgt_skb_cb {
 		u32 ifindex;
 	};
 	u8 type;
-	bool unordered;
 };
 #define WGT_CB(skb) ((struct wgt_skb_cb *)(skb)->cb)
 
