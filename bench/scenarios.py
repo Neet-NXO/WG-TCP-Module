@@ -62,3 +62,13 @@ SCENARIOS = {
 }
 TENG = [s for s in SCENARIOS if s.startswith("10g")]
 QUICK = ["wan", "loss1", "loss5", "burst", "jitter", "shallow", "bloat", "udpqos"]
+
+
+def scenario(name):
+    """NAME[+bbr][+vsbbr]: BBR as the congestion control of the flows inside the
+    tunnel (or of everything, without one), or of the competitor in "share"."""
+    base, *mods = name.split("+")
+    sc = dict(SCENARIOS[base])
+    for m in mods:
+        sc.update({"bbr": dict(cc="bbr"), "vsbbr": dict(other_cc="bbr")}[m])
+    return sc

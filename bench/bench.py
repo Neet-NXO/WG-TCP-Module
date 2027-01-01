@@ -11,7 +11,7 @@ import argparse, concurrent.futures as cf, json, os, signal, subprocess, sys, te
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from scenarios import SCENARIOS, QUICK, TENG  # noqa: E402
+from scenarios import SCENARIOS, QUICK, TENG, scenario  # noqa: E402
 
 HOME = os.environ.get("WGT_BENCH_HOME", "/opt/kbuild")
 KDIR = f"{HOME}/linux-{os.environ.get('WGT_BENCH_KVER', '6.18.71')}"
@@ -169,7 +169,7 @@ def main():
     names = {"quick": QUICK, "10g": TENG, "all": list(SCENARIOS)}.get(a.scenarios) or a.scenarios.split(",")
     work = a.work or tempfile.mkdtemp(prefix="wgt-bench-")
     os.makedirs(work, exist_ok=True)
-    cases = [dict(parse_variant(v), name=s, scenario=SCENARIOS[s], seed=i + 1, workloads=[w for w in a.workloads.split(",") if w],
+    cases = [dict(parse_variant(v), name=s, scenario=scenario(s), seed=i + 1, workloads=[w for w in a.workloads.split(",") if w],
                   secs=a.secs, pcap=a.pcap and os.path.abspath(a.pcap), verbose=a.verbose, trace=a.trace)
              for s in names for v in a.variant for i in range(a.seeds)]
     with cf.ThreadPoolExecutor(a.jobs) as ex:

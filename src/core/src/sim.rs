@@ -640,3 +640,25 @@ fn seeds() {
         println!("{g}G burst {burst} jitter {jit}: {}", v.join(" "));
     }
 }
+
+#[test]
+#[ignore = "prints how two tunnels share, over seeds"]
+fn twins() {
+    std::thread::scope(|t| {
+        for (g, rtt) in [(10.0, 20.0), (1.0, 20.0), (0.1, 50.0)] {
+            t.spawn(move || {
+                for bdp in [0.1, 0.25, 1.0] {
+                    let v: Vec<String> = (1..5)
+                        .map(|seed| {
+                            let p = Path { buf_ms: rtt * bdp, ..Path::new(g, rtt) };
+                            let r = run(&p, &[(Kind::Weir, 0.0), (Kind::Weir, 1.0)], if g > 1.0 { 8.0 } else { 20.0 }, seed);
+                            let (from, to) = if g > 1.0 { (4.0, 8.0) } else { (8.0, 20.0) };
+                            format!("{:.0}%", 100.0 * r.gbit(1, from, to) / (r.gbit(0, from, to) + r.gbit(1, from, to)))
+                        })
+                        .collect();
+                    println!("{g}G/{rtt} buffer {bdp} bdp, share of the newcomer: {}", v.join(" "));
+                }
+            });
+        }
+    });
+}

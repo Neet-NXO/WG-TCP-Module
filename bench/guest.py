@@ -50,6 +50,11 @@ def topology():
             sh(f"insmod {KD}/{f}.ko", check=False)
     if case.get("module"):
         sh(f"insmod {case['module']} " + " ".join(f"{k}={v}" for k, v in case.get("params", {}).items()))
+    # Both ends live in this one kernel and share its limit for TCP memory. Once
+    # that is reached, receive windows shrink to nothing, which looks like a
+    # congestion control that fails.
+    pages = int(re.search(r"MemTotal:\s+(\d+)", open("/proc/meminfo").read()).group(1)) // 4
+    sh(f"sysctl -qw net.ipv4.tcp_mem='{pages // 2} {pages * 6 // 10} {pages * 7 // 10}'")
     for n in "c r1 r2 s o".split():
         sh(f"ip netns add {n}")
         ns(n, "ip link set lo up")
@@ -57,6 +62,8 @@ def topology():
               "net.ipv6.conf.default.accept_dad=0 net.ipv6.conf.all.accept_dad=0")
         ns(n, "sysctl -qw net.ipv4.tcp_rmem='4096 131072 268435456' net.ipv4.tcp_wmem='4096 65536 268435456' "
               "net.ipv4.tcp_no_metrics_save=1")
+        # do not let senders hoard what the link cannot take yet
+        ns(n, "sysctl -qw net.ipv4.tcp_notsent_lowat=4194304")
         if sc.get("cc"):
             ns(n, f"sysctl -qw net.ipv4.tcp_congestion_control={sc['cc']}")
     link("c", "c0", "r1", "r1c", 1)
@@ -234,7 +241,7 @@ def wl_share():
     """Tunnel bulk against one plain TCP flow next to it; 1.0 is an equal split."""
     srv = bg("s", "iperf3 -s -1 -p 5400 -B 10.3.0.1")
     time.sleep(0.2)
-    cl = bg("c", f"iperf3 -c 10.3.0.1 -p 5400 -R -J -t {T + 6}")
+    cl = bg("c", f"iperf3 -c 10.3.0.1 -p 5400 -R -J -t {T + 6} -C {sc.get('other_cc', 'cubic')}")
     time.sleep(3)
     r = bulk("s", "c", T)
     out = json.loads(cl.communicate()[0])
