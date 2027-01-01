@@ -11,7 +11,7 @@ use crate::flow::{Conn, Flow, GROW_TX};
 use crate::fq::Fq;
 use crate::gf::{self, Simd};
 use crate::sys::{self, param, with_simd, Dst, KBox, Mem, Net, Queue, Ring, Side, Skb, TxStats, Zero};
-use crate::util::before;
+use crate::util::{before, ewma};
 use crate::wire::{self, write_ip, AckInfo, Coded, DataExt, IpMeta, Key, Kind, Shim, Tcp, LANES, MMAX, SHIM, TCP_HLEN};
 
 const SYNQ_MAX: u32 = 256;
@@ -24,8 +24,10 @@ const CHAINS: u32 = 1024;
 /// link it competes with the data.
 const MISS_IDLE: u64 = (1 << 32) / 200;
 const MISS_BUSY: u64 = (1 << 32) / 5;
-/// Close a partial group after this pause, us
-const FEC_FLUSH: u32 = 4000;
+/// Close a partial group after a pause of several times the usual distance
+/// between packets, within these limits, us
+const FLUSH_MIN: u32 = 300;
+const FLUSH_MAX: u32 = 4000;
 /// Time a group may span at least, us
 const FEC_SPAN: u32 = 2000;
 const FEC_K: usize = 32;
@@ -87,8 +89,9 @@ struct Block {
     k: usize,
     base: u32,
     n: usize,
-    /// When the last packet was added
+    /// When the last packet was added, and average time between two
     at: u32,
+    gap: u32,
 }
 
 pub struct Tx {
@@ -190,7 +193,7 @@ impl Tx {
             parq: Queue::new(),
             fq: KBox::zeroed()?,
             batch: Batch { q: Queue::new(), size: 0, bytes: 0, meta: IpMeta::DEFAULT },
-            blk: Block { lane: KBox::zeroed()?, d: 1, k: 0, base: 0, n: 0, at: 0 },
+            blk: Block { lane: KBox::zeroed()?, d: 1, k: 0, base: 0, n: 0, at: 0, gap: 0 },
             chain: Ring::new(CHAINS, false)?,
             snd_nxt: 0,
             ipid: sys::random() as u16,
@@ -436,7 +439,7 @@ impl Tx {
         self.st.bytes += plen as u64;
         if self.cc.rate != 0 {
             /* time we come late may be made up for, but not as one big burst */
-            let credit = (4 * self.quantum()).min(1_000_000);
+            let credit = self.quantum() + 100_000;
             self.pace_ns = self.pace_ns.max(self.ns.saturating_sub(credit)) + wire as u64 * 1_000_000_000 / self.cc.rate;
         }
         tn
@@ -471,20 +474,31 @@ impl Tx {
         (w / 1514).max(1)
     }
 
+    fn flush_after(&self) -> u32 {
+        (4 * self.blk.gap).clamp(FLUSH_MIN, FLUSH_MAX)
+    }
+
+    /// The link has room: parity is free.
+    fn easy(&self) -> bool {
+        self.limited != 0 || self.cc.mode == Mode::Open
+    }
+
     /// How many parity packets protect `k` data packets that are `d` apart?
     fn redundancy(&self, k: usize, d: usize) -> usize {
         let mode = param!(fec);
         if mode != 1 {
             return mode as usize;
         }
-        let (n, seen, easy) = (self.flight(), self.cc.link_loss, self.limited != 0 || self.cc.mode == Mode::Open);
-        /* what a young connection cannot know yet */
-        let hidden = 32768 / self.tn.saturating_add(1000);
+        let (n, seen, easy) = (self.flight(), self.cc.link_loss, self.easy());
+        /* What a young connection cannot know yet: begin with the suspicion of
+         * 3%. Senders inside take a delay during their first round trips for
+         * congestion, and do not recover from that for a long time. */
+        let hidden = if easy { (65536 * 30 / self.tn.saturating_add(1000) as u64) as u32 } else { 0 };
         let p = match seen {
-            0..FEC_LOSS if k < FEC_K / 2 => return 0,
+            0..FEC_LOSS if k < 4 => return 0,
             0..FEC_LOSS => seen.max(hidden),
             /* the estimate of a sparse flow is coarse: allow for some more */
-            _ if easy => seen + seen / 4 + 65536 / 200,
+            _ if easy => (seen + seen / 4 + 65536 / 200).max(hidden),
             _ => seen,
         };
         /* losses to expect per round trip, 1/65536 */
@@ -512,7 +526,7 @@ impl Tx {
         while d < LANES && d * 24 < self.cc.spread as usize && span >= 2 * d * FEC_K {
             d *= 2;
         }
-        let mut k = (span / d).clamp(FEC_K, wire::KMAX);
+        let mut k = (span / d).clamp(if self.easy() { FEC_K / 4 } else { FEC_K }, wire::KMAX);
         let mut m = self.redundancy(k, d);
         if m == 0 {
             return false;
@@ -552,6 +566,7 @@ impl Tx {
             with_simd(|simd| e.add(c, p, simd));
         }
         self.blk.n += 1;
+        ewma(&mut self.blk.gap, self.us.wrapping_sub(self.blk.at).min(FLUSH_MAX), 8, 8);
         self.blk.at = self.us;
         (pos as u8, (d.trailing_zeros() as u8) << 4)
     }
@@ -749,7 +764,7 @@ impl Tx {
             self.cc.on_timeout(self.sent);
             self.t_stuck = us;
         }
-        if self.blk.n != 0 && us.wrapping_sub(self.blk.at) >= FEC_FLUSH {
+        if self.blk.n != 0 && us.wrapping_sub(self.blk.at) >= self.flush_after() {
             self.close_block(); /* the sender pauses */
         }
         let routed = self.route(f);
@@ -782,8 +797,8 @@ impl Tx {
             }
         }
         if self.blk.n != 0 {
-            let idle = us.wrapping_sub(self.blk.at).min(FEC_FLUSH);
-            at = at.min(now + (FEC_FLUSH - idle) as u64 * 1000);
+            let idle = us.wrapping_sub(self.blk.at);
+            at = at.min(now + self.flush_after().saturating_sub(idle) as u64 * 1000);
         }
         if self.una != self.dn && param!(arq) != 0 && self.probes < 10 {
             let (mut idle, mut pto) = (us.wrapping_sub(self.t_last), self.pto());

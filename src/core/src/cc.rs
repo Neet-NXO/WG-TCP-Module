@@ -276,6 +276,8 @@ pub struct Cc {
     t_q: u32,
     /// The same for UP, plus the last packet
     u_tx: u32,
+    t_sent: u32,
+    u_sent: u32,
     u_q: u32,
     ours: bool,
     /// When to run the next test while competing, and the interval
@@ -290,6 +292,8 @@ pub struct Cc {
     pub capped: bool,
     cap_at: u32,
     cap_us: u32,
+    /// Last limit found
+    cap_bw: u32,
     /// Sending rate and loss that led there, and packets sent and lost since:
     /// if slowing down did not help it was no rate limit
     cap_s: u32,
@@ -321,6 +325,8 @@ pub struct Cc {
     fresh: bool,
     /// Lowest loss of the last windows while competing
     c_low: u32,
+    /// Time of the last acknowledgement in COMPETE
+    c_at: u32,
     c_n: u32,
     /// Short interval in OPEN: start, lowest delay, samples, receiver state
     o_at: u32,
@@ -394,6 +400,8 @@ impl Cc {
             t_tx: 0,
             t_q: 0,
             u_tx: 0,
+            t_sent: 0,
+            u_sent: 0,
             u_q: 0,
             ours: false,
             test_at: 0,
@@ -402,6 +410,7 @@ impl Cc {
             capped: false,
             cap_at: 0,
             cap_us: 0,
+            cap_bw: 0,
             cap_s: 0,
             cap_p: 0,
             quiet: 0,
@@ -421,6 +430,7 @@ impl Cc {
             cubic: Cubic { w: 0, w_max: 0, k_ms: 0, epoch: 0, w_est: 0, slow_start: false },
             fresh: false,
             c_low: 0,
+            c_at: 0,
             c_n: 0,
             o_at: 0,
             o_low: 0,
@@ -535,9 +545,14 @@ impl Cc {
         if !self.capped {
             self.capped = true;
             self.cap_at = now;
-            self.cap_us = if first { 8 * self.rtt() } else { (32 * self.rtt()).max(2_000_000) };
+            /* ask again soon, but not so soon if the answer is always the same */
+            let (soon, late) = (8 * self.rtt(), (32 * self.rtt()).max(2_000_000));
+            let same = rate <= self.cap_bw.saturating_add(self.cap_bw / 16);
+            self.cap_us = if first || !same { soon } else { (self.cap_us * 2).clamp(soon, late) };
+            self.cap_bw = rate;
         }
-        self.gain_up = 320;
+        /* asking costs what exceeds the limit: be modest, success makes bolder */
+        self.gain_up = 288;
         self.fast_loss = self.link_loss;
         self.cap_s = sent;
         self.cap_p = p;
@@ -613,6 +628,7 @@ impl Cc {
         self.test_at = now.wrapping_add(self.test_iv);
         self.c_low = ONE;
         self.c_n = 0;
+        self.c_at = now;
         self.quiet = 0;
         self.enter(Mode::Compete, now);
     }
@@ -623,6 +639,7 @@ impl Cc {
         self.test_iv = (self.test_iv * 2).clamp(3_000_000, 30_000_000);
         self.test_at = now.wrapping_add(self.test_iv);
         self.quiet = 0;
+        self.c_at = now;
         self.enter(Mode::Compete, now);
     }
 
@@ -830,7 +847,9 @@ impl Cc {
     /// we sent more than before: that is free with every UP.
     fn share(&self) -> Option<u32> {
         let dt = self.u_tx.wrapping_sub(self.t_tx);
-        let alone = scale(dt, self.gain_up - 256, 256);
+        /* time the path needs for what we sent, beyond the time it had */
+        let kept = scale(self.u_sent.wrapping_sub(self.t_sent), ONE - self.link_loss, ONE);
+        let alone = scale(kept, 1000, self.bw_before.max(1)).saturating_sub(dt);
         if self.t_n < 5 || alone < 500 + 6 * self.jitter || self.u_q < self.thresh_loss() {
             return None;
         }
@@ -846,11 +865,13 @@ impl Cc {
         if r.phase == Mode::Up && matches!(self.mode, Mode::Up | Mode::Down) {
             if self.t_n == 0 {
                 self.t_tx = r.t_tx;
+                self.t_sent = r.sent;
                 self.t_q = q;
             }
             /* up to the peak: a full buffer does not grow any more */
             if self.t_n == 0 || q > self.u_q + self.u_q / 16 + 20 {
                 self.u_tx = r.t_tx;
+                self.u_sent = r.sent;
                 self.u_q = q;
             }
             self.t_n += 1;
@@ -917,14 +938,14 @@ impl Cc {
                     return;
                 }
                 let share = self.share();
-                let room = self.bw() > self.bw_before.saturating_add(self.bw_before / 8);
+                let room = self.bw() > self.bw_before.saturating_add(scale(self.bw_before, self.gain_up - 256, 512));
                 if let (Some(s @ 0..=60), false) = (share, room) {
                     /* the path is full, and mostly with others */
                     self.compete(a.inflight, false, now);
                     self.cubic.slow_start = s < 35;
                 } else if self.ph_low != u32::MAX && self.ph_low > thresh {
                     self.enter(Mode::Drain, now);
-                } else if !self.capped && self.bw() > self.bw_before.saturating_add(self.bw_before / 8) {
+                } else if !self.capped && room {
                     /* there was room: go on, faster */
                     self.gain_up = (self.gain_up + 64).min(512);
                     self.enter(Mode::Up, now);
@@ -1013,9 +1034,13 @@ impl Cc {
                 return;
             }
             Mode::Compete => {
-                if !a.rec.limited {
+                if !a.rec.limited && a.inflight + acked >= self.cwnd / 4 * 3 {
                     self.cubic.grow(acked / PKT, self.quiet > 12, a.now);
+                } else {
+                    /* a window that is not used must not grow, now or later */
+                    self.cubic.epoch = self.cubic.epoch.wrapping_add(a.now.wrapping_sub(self.c_at));
                 }
+                self.c_at = a.now;
                 self.cwnd = scale(self.cubic.w.saturating_mul(PKT), ONE, keep).min(u32::MAX / 4);
                 let rtt = self.srtt.max(self.rtt()) as u64;
                 self.rate = self.cwnd as u64 * 1_250_000 / rtt;
