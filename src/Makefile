@@ -1,13 +1,21 @@
 # SPDX-License-Identifier: GPL-2.0
 # Front end only, see Kbuild. (DKMS sets KERNELRELEASE, so it cannot tell the two apart.)
 KDIR ?= /lib/modules/$(shell uname -r)/build
+ARCH ?= $(shell uname -m)
 KBUILD := $(MAKE) -C $(KDIR) M=$(CURDIR) KERNELRELEASE=
 
 .PHONY: all modules clean modules_install
 all: modules
 
-modules clean:
-	$(KBUILD) $@
+core.S: $(wildcard core/src/*.rs) $(wildcard core/*.sh core/*.py)
+	core/build.sh $@ $(ARCH)
+
+modules: core.S
+	$(KBUILD) modules
+
+clean:
+	$(KBUILD) clean
+	rm -f core.S
 
 modules_install:
 	$(KBUILD) modules_install

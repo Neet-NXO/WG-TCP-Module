@@ -11,7 +11,8 @@ case $TAG in uml*) set -- ARCH=um "$@" ;; esac
 B=$HERE/../build/$TAG
 mkdir -p "$B"
 rm -f "$B/Makefile"
-for f in "$HERE"/../src/*.[ch] "$HERE"/../src/Kbuild; do
+make -s -C "$HERE/../src" core.S
+for f in "$HERE"/../src/*.[chS] "$HERE"/../src/Kbuild; do
 	cmp -s "$f" "$B/${f##*/}" || cp "$f" "$B/"
 done
 make -s -C "$KDIR" M="$(cd "$B" && pwd)" "$@" modules

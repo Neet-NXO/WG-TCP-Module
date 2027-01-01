@@ -299,7 +299,7 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
                             inflight: f.sent.wrapping_sub(rec.sent),
                             fin_tn,
                             fin_pkts,
-                            fin: f.recs[fin_tn as usize % RING],
+                            fin: Some(f.recs[fin_tn as usize % RING]),
                         });
                     }
                     let c = &f.cc;

@@ -72,7 +72,8 @@ pub struct Ack {
     /// those up to `fin_tn`, `fin_pkts` made it.
     pub fin_tn: u32,
     pub fin_pkts: u32,
-    pub fin: Rec,
+    /// What was remembered for `fin_tn`, if it still is
+    pub fin: Option<Rec>,
 }
 
 const ROUNDS: usize = 10;
@@ -308,6 +309,8 @@ pub struct Cc {
     fast_loss: u32,
     /// How clustered losses are: variance relative to independent loss, 1/16
     burst: u32,
+    /// The same without a safety margin, to size parity by
+    pub spread: u32,
     /// Sending rate for which `link_loss` was known to hold in OPEN
     s_ref: u32,
     w: LossWin,
@@ -410,6 +413,7 @@ impl Cc {
             link_loss: 0,
             fast_loss: 0,
             burst: BURST,
+            spread: 16,
             s_ref: 0,
             w: LossWin { phase: Mode::Open, tn: 0, pkts: 0, bytes: 0, rx: 0, tx: 0, sent: 0, at: 0, q_sum: 0, q_n: 0 },
             cubic: Cubic { w: 0, w_max: 0, k_ms: 0, epoch: 0, w_est: 0, slow_start: false },
@@ -645,17 +649,18 @@ impl Cc {
             let v = (d * d * 16 / e as u64).min(16 * 100) as u32;
             ewma(&mut self.burst, v, 6, 24);
             self.burst = self.burst.max(4 * 16);
+            ewma(&mut self.spread, v, 12, 12);
         }
     }
 
-    fn judge(&mut self, a: &Ack) {
+    fn judge(&mut self, a: &Ack, fin: &Rec) {
         let (w, now) = (self.w, a.now);
         let n = a.fin_tn.wrapping_sub(w.tn);
         let got = a.fin_pkts.wrapping_sub(w.pkts);
         let lost = n.saturating_sub(got);
         let p = scale(lost, ONE, n);
         let rate = kbs(a.bytes.wrapping_sub(w.bytes), a.rx_us.wrapping_sub(w.rx));
-        let sent = kbs(a.fin.sent.wrapping_sub(w.sent), a.fin.t_tx.wrapping_sub(w.tx));
+        let sent = kbs(fin.sent.wrapping_sub(w.sent), fin.t_tx.wrapping_sub(w.tx));
         let q = (w.q_sum / w.q_n.max(1) as u64) as u32;
         let queued = q > self.thresh_loss();
 
@@ -738,9 +743,9 @@ impl Cc {
     }
 
     /// Cut the packet stream into windows that were sent in the same mode.
-    fn on_loss(&mut self, a: &Ack, q: u32) {
+    fn on_loss(&mut self, a: &Ack, fin: &Rec, q: u32) {
         let n = a.fin_tn.wrapping_sub(self.w.tn);
-        let same = a.fin.phase == self.w.phase;
+        let same = fin.phase == self.w.phase;
         let (want, span) = match self.w.phase {
             Mode::Open => (LOSS_WIN / 2, self.rtt() / 2),
             Mode::Compete => (20, self.srtt.max(self.rtt())),
@@ -752,16 +757,16 @@ impl Cc {
             return;
         }
         if n > 0 && (same || n >= 20 || self.w.phase != Mode::Open) {
-            self.judge(a);
+            self.judge(a, fin);
         }
         self.w = LossWin {
-            phase: a.fin.phase,
+            phase: fin.phase,
             tn: a.fin_tn,
             pkts: a.fin_pkts,
             bytes: a.bytes,
             rx: a.rx_us,
-            tx: a.fin.t_tx,
-            sent: a.fin.sent,
+            tx: fin.t_tx,
+            sent: fin.sent,
             at: a.now,
             q_sum: 0,
             q_n: 0,
@@ -980,7 +985,9 @@ impl Cc {
             self.round = self.round.wrapping_add(1);
         }
 
-        self.on_loss(a, q);
+        if let Some(fin) = &a.fin {
+            self.on_loss(a, fin, q);
+        }
         self.step(a, round, q);
         if round {
             self.r_n = 0;

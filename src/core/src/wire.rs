@@ -92,6 +92,10 @@ impl Shim {
         ];
     }
 
+    pub fn set_tn(p: &mut [u8; SHIM], tn: u32) {
+        p[2..5].copy_from_slice(&tn.to_be_bytes()[1..]);
+    }
+
     pub fn read(p: &[u8; SHIM]) -> Option<Shim> {
         Some(Shim {
             kind: Kind::decode(p[0])?,

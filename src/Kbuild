@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0
+# core.S is the Rust part, see core/build.sh
 obj-m := wg_tcp.o
-wg_tcp-y := main.o flow.o tx.o rx.o fq.o cc.o fec.o proc.o
+wg_tcp-y := shim.o core.o
 ccflags-y += -Wall
