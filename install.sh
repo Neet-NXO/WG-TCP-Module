@@ -27,7 +27,7 @@ usage() {
   --no-load             只安装，不立即加载（重启后生效）
   --no-autoload         不设置开机自动加载
   --kernel 版本         为指定内核安装，默认为正在运行的 $(uname -r)
-  --cn                  国内网络：从加速站下载安装包，不连 GitHub
+  --cn                  国内网络：只从加速站下载安装包。不加时先试 GitHub，不通再换加速站
   -h, --help            显示本说明
 EOF
 }
@@ -81,29 +81,23 @@ trap 'rm -rf "${TMP:?}"' EXIT
 
 have_headers() { [ -e "/lib/modules/$KVER/build/Makefile" ]; }
 
-no_headers() {
-	local new k
-	if [ "$KVER" = "$(uname -r)" ]; then
-		for new in $(cd /lib/modules && printf '%s\n' * | sort -rV); do
-			[ "$(printf '%s\n' "$KVER" "$new" | sort -V | tail -1)" != "$KVER" ] || break
-			[ -e "/boot/vmlinuz-$new" ] || continue
-			die "正在运行的内核 $KVER 没有头文件可用，但更新的内核 $new 已经装好。
-    请重启进入新内核，再运行一次同样的安装命令"
-		done
-		# 源里只留最新的几个内核，旧内核的头文件会下架。k 是内核的种类，例如 cloud-amd64、generic
-		k=$(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
-			sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/\1/p' | grep -v dbg | head -1) || true
-		[ -n "$k" ] || k=$(sed -E 's/^[0-9.]+(\+[^-]*)?-([0-9]+-)?//' <<<"$KVER")
-		if command -v apt-cache >/dev/null && apt-cache show "linux-image-$k" "linux-headers-$k" >/dev/null 2>&1; then
-			die "正在运行的内核 $KVER 比较旧，软件源里已经没有它的头文件。
-    请先升级内核并重启，再运行一次同样的安装命令:
-
-        apt-get install -y linux-image-$k linux-headers-$k && reboot
-"
-		fi
-	fi
-	die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
-    请手动安装对应的 linux-headers / kernel-devel 包；如果源里没有这个版本，先升级内核并重启"
+# 软件源只留最新的几个内核，一段时间没升级的机器就装不上正在运行的内核的头文件。
+# 这时装上最新的内核，模块也直接为它安装，重启一次即可。
+REBOOT=
+new_kernel() {
+	local k new
+	# k 是内核的种类，例如 cloud-amd64、generic
+	k=$(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
+		sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/\1/p' | grep -v dbg | head -1) || true
+	[ -n "$k" ] || k=$(sed -E 's/^[0-9.]+(\+[^-]*)?-([0-9]+-)?//' <<<"$KVER")
+	apt-cache show "linux-image-$k" "linux-headers-$k" >/dev/null 2>&1 || return 0
+	say "软件源里已经没有当前内核 $KVER 的头文件，安装最新的内核和头文件"
+	apt-get install -y -q "linux-image-$k" "linux-headers-$k" >"$TMP/kernel.log" 2>&1 ||
+		{ tail -15 "$TMP/kernel.log" >&2; die "内核升级失败，以上是日志结尾"; }
+	new=$(dpkg-query -W -f '${Depends}' "linux-image-$k" | grep -oE 'linux-image-[0-9][^ ,|]*' | head -1) || true
+	new=${new#linux-image-}
+	[ -n "$new" ] && [ -e "/boot/vmlinuz-$new" ] || die "新内核没有装好，请检查 apt-get install linux-image-$k"
+	KVER=$new REBOOT=1
 }
 
 say "安装编译依赖"
@@ -112,6 +106,7 @@ if command -v apt-get >/dev/null; then
 	apt-get update -q >/dev/null || warn "apt-get update 有错误，继续尝试"
 	apt-get install -y -q build-essential dkms kmod curl ca-certificates tar >/dev/null
 	have_headers || apt-get install -y -q "linux-headers-$KVER" >/dev/null 2>&1 || true
+	have_headers || [ "$KVER" != "$(uname -r)" ] || new_kernel
 	# 内核自动升级时头文件也要跟着升级，DKMS 才能重编
 	for p in $(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
 		sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/linux-headers-\1/p' | grep -v dbg); do
@@ -126,7 +121,8 @@ elif command -v pacman >/dev/null; then
 else
 	warn "不认识的发行版，请自行装好 gcc make dkms curl 和内核头文件"
 fi
-have_headers || no_headers
+have_headers || die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
+    请手动安装对应的 linux-headers / kernel-devel 包；如果源里没有这个版本，先升级内核并重启，再运行本脚本"
 for c in make dkms curl; do command -v $c >/dev/null || die "缺少 $c"; done
 
 # ---- 取得源码 ------------------------------------------------------------------------
@@ -136,12 +132,14 @@ good() { [ "$(sha256sum <"$1" | cut -d' ' -f1)" = "$SHA256" ]; }
 download() {	# 存到 $1
 	local f=dist/wg-tcp-$VER-${SHA256:0:8}.tar.gz u
 	local raw=https://raw.githubusercontent.com/$P/main/$f
-	local urls=("$raw")
-	[ -z "$CN" ] || urls=("https://gh-proxy.com/$raw" "https://ghproxy.net/$raw"
+	local urls=("https://gh-proxy.com/$raw" "https://ghproxy.net/$raw"
 		"https://cdn.jsdmirror.com/gh/$P@main/$f" "https://fastly.jsdelivr.net/gh/$P@main/$f")
+	[ -n "$CN" ] || urls=("$raw" "${urls[@]}")
 	for u in "${urls[@]}"; do
 		say "下载 wg_tcp $VER: $(cut -d/ -f3 <<<"$u")"
-		curl -fsSL --connect-timeout 10 --max-time 120 "$u" -o "$1" 2>/dev/null || { warn "下载失败: $u"; continue; }
+		# 国内连 GitHub 常常是连得上但没有数据，所以也限制最低速度
+		curl -fsSL --connect-timeout 6 --speed-limit 5000 --speed-time 6 --max-time 90 "$u" -o "$1" 2>/dev/null ||
+			{ warn "连不上或太慢，换下一个地址"; continue; }
 		good "$1" && return
 		warn "内容与校验值不符，已丢弃: $u"
 	done
@@ -162,10 +160,8 @@ else
 		cp "$SRC/dist/wg-tcp-$VER-${SHA256:0:8}.tar.gz" "$TMP/a.tar.gz"
 		good "$TMP/a.tar.gz" || die "安装包已损坏，请重新下载"
 		say "没有 Rust 编译器，使用仓库自带的安装包（不含对源码的本地修改）"
-	elif [ -n "$CN" ]; then
-		download "$TMP/a.tar.gz" || die "加速站都连不上。可以在别的机器上下载整个仓库，传过来后运行其中的 install.sh"
 	else
-		download "$TMP/a.tar.gz" || die "从 GitHub 下载失败。国内网络请加 --cn"
+		download "$TMP/a.tar.gz" || die "所有下载地址都连不上。可以在别的机器上下载整个仓库，传过来后运行其中的 install.sh"
 	fi
 	tar xzf "$TMP/a.tar.gz" -C "$TMP"
 	SRC=$TMP/wg-tcp
@@ -224,18 +220,29 @@ if [ -n "$LOAD" ] && [ "$KVER" = "$(uname -r)" ]; then
 	modprobe wg_tcp || die "加载失败，查看 dmesg | tail"
 	[ "$(cat /sys/module/wg_tcp/version)" = "$VER" ] || die "加载的不是刚安装的版本"
 	say "已加载 wg_tcp $VER"
+elif [ -n "$REBOOT" ]; then
+	say "已为新内核 $KVER 装好，重启后生效"
 else
 	say "已安装，尚未加载（重启进入 $KVER 后生效，或运行 modprobe wg_tcp）"
 fi
 
 cat <<EOF
 
-完成。WireGuard 照常启动即可，例如: wg-quick up wg0
+完成。${REBOOT:+重启后 }WireGuard 照常启动即可，例如: wg-quick up wg0
 
   - 另一端也要安装同一版本；先装服务端，再装客户端
   - 云安全组和上游防火墙要放行 WireGuard 端口的 TCP；本机防火墙不用改
   - 查看状态: cat /proc/net/wg_tcp    （established 表示已经在走 TCP）
   - 卸载: bash /usr/src/wg-tcp-$VER/uninstall.sh，两端都要卸载
 EOF
+if [ -n "$REBOOT" ]; then
+	echo
+	A=
+	[ ! -t 0 ] || read -rp "需要重启进入新内核 $KVER 才能生效，现在重启吗？服务器会断开一两分钟 [y/N] " A || true
+	case $A in
+	[yY]*) say "正在重启"; reboot ;;
+	*) warn "还没有生效，方便时运行 reboot 重启。不用再运行本脚本" ;;
+	esac
+fi
 exit
 }
