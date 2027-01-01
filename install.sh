@@ -81,12 +81,37 @@ trap 'rm -rf "${TMP:?}"' EXIT
 
 have_headers() { [ -e "/lib/modules/$KVER/build/Makefile" ]; }
 
+no_headers() {
+	local new k
+	if [ "$KVER" = "$(uname -r)" ]; then
+		for new in $(cd /lib/modules && printf '%s\n' * | sort -rV); do
+			[ "$(printf '%s\n' "$KVER" "$new" | sort -V | tail -1)" != "$KVER" ] || break
+			[ -e "/boot/vmlinuz-$new" ] || continue
+			die "正在运行的内核 $KVER 没有头文件可用，但更新的内核 $new 已经装好。
+    请重启进入新内核，再运行一次同样的安装命令"
+		done
+		# 源里只留最新的几个内核，旧内核的头文件会下架。k 是内核的种类，例如 cloud-amd64、generic
+		k=$(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
+			sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/\1/p' | grep -v dbg | head -1) || true
+		[ -n "$k" ] || k=$(sed -E 's/^[0-9.]+(\+[^-]*)?-([0-9]+-)?//' <<<"$KVER")
+		if command -v apt-cache >/dev/null && apt-cache show "linux-image-$k" "linux-headers-$k" >/dev/null 2>&1; then
+			die "正在运行的内核 $KVER 比较旧，软件源里已经没有它的头文件。
+    请先升级内核并重启，再运行一次同样的安装命令:
+
+        apt-get install -y linux-image-$k linux-headers-$k && reboot
+"
+		fi
+	fi
+	die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
+    请手动安装对应的 linux-headers / kernel-devel 包；如果源里没有这个版本，先升级内核并重启"
+}
+
 say "安装编译依赖"
 if command -v apt-get >/dev/null; then
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -q >/dev/null || warn "apt-get update 有错误，继续尝试"
 	apt-get install -y -q build-essential dkms kmod curl ca-certificates tar >/dev/null
-	have_headers || apt-get install -y -q "linux-headers-$KVER" >/dev/null || true
+	have_headers || apt-get install -y -q "linux-headers-$KVER" >/dev/null 2>&1 || true
 	# 内核自动升级时头文件也要跟着升级，DKMS 才能重编
 	for p in $(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
 		sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/linux-headers-\1/p' | grep -v dbg); do
@@ -101,8 +126,7 @@ elif command -v pacman >/dev/null; then
 else
 	warn "不认识的发行版，请自行装好 gcc make dkms curl 和内核头文件"
 fi
-have_headers || die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
-    多半是内核升级后还没有重启，先重启再运行；否则请手动安装对应的 linux-headers / kernel-devel 包"
+have_headers || no_headers
 for c in make dkms curl; do command -v $c >/dev/null || die "缺少 $c"; done
 
 # ---- 取得源码 ------------------------------------------------------------------------
