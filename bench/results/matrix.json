@@ -1,0 +1,6450 @@
+[
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss1",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1985,
+   "loss_pct": 0.75,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20595,
+   "loss_pct": 1.128,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 1.008459,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 2.446595617039724,
+   "steady_mbps": 2.446761433887641,
+   "min_mbps": 0.0,
+   "cov": 0.40418071225969054,
+   "retrans": 37,
+   "intervals": [
+    4.2,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    4.2,
+    4.2,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    4.2,
+    4.2,
+    2.1,
+    2.1,
+    4.2,
+    2.1,
+    2.1,
+    2.1,
+    2.1
+   ],
+   "wire_ratio": 1.1712105887276785,
+   "wire": {
+    "up": {
+     "bytes": 238630,
+     "packets": 1727,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 5372952,
+     "packets": 4262,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 739,
+    "loss_pct": 1.467,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.009,
+    "p95": 25.009,
+    "p99": 25.02,
+    "p999": 25.709,
+    "max": 25.709,
+    "jitter": 0.001
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss1",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1983,
+   "loss_pct": 0.85,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20620,
+   "loss_pct": 1.008,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 1.2365786666666667,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 3.00581747236309,
+   "steady_mbps": 2.184532944804151,
+   "min_mbps": 0.0,
+   "cov": 0.5169140879119918,
+   "retrans": 47,
+   "intervals": [
+    12.6,
+    6.3,
+    6.3,
+    6.3,
+    4.2,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    2.1,
+    4.2,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    2.1
+   ],
+   "wire_ratio": 1.1446238673010538,
+   "wire": {
+    "up": {
+     "bytes": 336716,
+     "packets": 2422,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 6451210,
+     "packets": 4983,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 742,
+    "loss_pct": 1.067,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.009,
+    "p95": 25.009,
+    "p99": 25.02,
+    "p999": 29.609,
+    "max": 29.609,
+    "jitter": 0.004
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.5
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss1",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 1,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 29.019,
+   "max": 96.579,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 191358,
+     "packets": 1995,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1169414,
+     "packets": 3506,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 203,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.011,
+   "p95": 25.02,
+   "p99": 25.021,
+   "p999": 30.861,
+   "max": 84.73,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 145396,
+     "packets": 1515,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 33176658,
+     "packets": 25022,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.4211723333333333,
+   "20M": 2.399918
+  },
+  "down": {
+   "mbps": 86.0510661043424,
+   "steady_mbps": 87.55399783768718,
+   "min_mbps": 75.54279619362575,
+   "cov": 0.06444972822019693,
+   "retrans": 0,
+   "intervals": [
+    46.1,
+    77.6,
+    88.1,
+    94.4,
+    86.0,
+    88.1,
+    86.0,
+    85.9,
+    88.1,
+    79.7,
+    96.4,
+    86.0,
+    79.8,
+    92.3,
+    86.0,
+    88.1,
+    90.1,
+    88.1,
+    79.7,
+    92.3,
+    94.3,
+    83.9,
+    92.4,
+    79.6,
+    75.5,
+    98.6,
+    88.1,
+    92.2,
+    88.1,
+    90.1
+   ],
+   "wire_ratio": 1.1522457268449178,
+   "wire": {
+    "up": {
+     "bytes": 4504970,
+     "packets": 30075,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 185914424,
+     "packets": 124659,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 5,
+    "dup": 0,
+    "min": 25.001,
+    "p50": 25.36,
+    "p95": 36.138,
+    "p99": 38.98,
+    "p999": 98.6,
+    "max": 98.6,
+    "jitter": 0.861
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:47311 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50006/50378/652 us (min/smoothed/var) qdelay 19 jitter 4 loss 1.90% link 1.90% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 39199 parity 9407 retx 3 acks 9174 bytes 5055068 qdrop 0 tlp 3 queue 0 window 0/2048 merged 12812\n  rx: data 190313 parity 10923 retx 884 acks 2084 bytes 283954664 fixed 1387 lost 0 dup 198 late 0 held 99017 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:47311 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50056/50 us (min/smoothed/var) qdelay 0 jitter 584 loss 1.30% link 0.08% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 191502 parity 11059 retx 891 acks 2106 bytes 287094408 qdrop 0 tlp 1 queue 0 window 0/4096 merged 170967\n  rx: data 38826 parity 9319 retx 3 acks 9071 bytes 5006844 fixed 376 lost 0 dup 3 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 9.7
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss1",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 1,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 29.019,
+   "max": 96.579,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 191178,
+     "packets": 1992,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1302930,
+     "packets": 3904,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 202,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.011,
+   "p95": 25.02,
+   "p99": 25.021,
+   "p999": 30.857,
+   "max": 85.208,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 145636,
+     "packets": 1518,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 33130290,
+     "packets": 24988,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.42042599999999997,
+   "20M": 2.355858
+  },
+  "down": {
+   "mbps": 83.95329296440559,
+   "steady_mbps": 85.72034549185629,
+   "min_mbps": 67.08471269476101,
+   "cov": 0.0867829484318019,
+   "retrans": 0,
+   "intervals": [
+    44.0,
+    77.5,
+    86.0,
+    83.9,
+    88.1,
+    81.8,
+    88.2,
+    81.7,
+    77.6,
+    98.6,
+    81.8,
+    79.7,
+    88.0,
+    77.6,
+    90.2,
+    88.0,
+    86.0,
+    86.0,
+    88.1,
+    86.0,
+    67.1,
+    104.8,
+    77.7,
+    92.2,
+    86.0,
+    88.1,
+    88.2,
+    88.0,
+    77.6,
+    90.2
+   ],
+   "wire_ratio": 1.1645398167745953,
+   "wire": {
+    "up": {
+     "bytes": 6461114,
+     "packets": 42412,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 183318914,
+     "packets": 123195,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 1,
+    "dup": 0,
+    "min": 25.002,
+    "p50": 25.62,
+    "p95": 36.437,
+    "p99": 38.5,
+    "p999": 97.54,
+    "max": 97.54,
+    "jitter": 1.483
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:50483 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50007/50724/1280 us (min/smoothed/var) qdelay 2 jitter 3 loss 1.07% link 1.07% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 50940 parity 12028 retx 5 acks 9063 bytes 6548844 qdrop 0 tlp 3 queue 0 window 0/2048 merged 16757\n  rx: data 187566 parity 12666 retx 1212 acks 2360 bytes 281997344 fixed 1562 lost 0 dup 351 late 0 held 74371 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:50483 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50277/450 us (min/smoothed/var) qdelay 0 jitter 416 loss 1.88% link 0.15% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 188777 parity 12798 retx 1227 acks 2387 bytes 285659344 qdrop 0 tlp 2 queue 0 window 0/4096 merged 169573\n  rx: data 50450 parity 11895 retx 5 acks 8960 bytes 6483404 fixed 495 lost 0 dup 5 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 10.3
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss5",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 5
+  },
+  "conn": {
+   "up": true,
+   "secs": 11.050369536
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1906,
+   "loss_pct": 4.7,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 19776,
+   "loss_pct": 5.06,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 9.534745333333333,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.8388327829850483,
+   "steady_mbps": 0.8736980690793823,
+   "min_mbps": 0.0,
+   "cov": 1.1832160311930844,
+   "retrans": 60,
+   "intervals": [
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    2.1
+   ],
+   "wire_ratio": 1.264513651529948,
+   "wire": {
+    "up": {
+     "bytes": 99654,
+     "packets": 719,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1988908,
+     "packets": 1998,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 709,
+    "loss_pct": 5.467,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.008,
+    "p95": 25.008,
+    "p99": 25.008,
+    "p999": 25.16,
+    "max": 25.16,
+    "jitter": 0.0
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss5",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 5
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1911,
+   "loss_pct": 4.45,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 19745,
+   "loss_pct": 5.209,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 7.509645333333334,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 1.0485409088309179,
+   "steady_mbps": 0.699120609777975,
+   "min_mbps": 0.0,
+   "cov": 1.414213607702932,
+   "retrans": 79,
+   "intervals": [
+    8.4,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1
+   ],
+   "wire_ratio": 1.2530843098958333,
+   "wire": {
+    "up": {
+     "bytes": 139672,
+     "packets": 980,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 2463664,
+     "packets": 2314,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 713,
+    "loss_pct": 4.933,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.008,
+    "p95": 25.009,
+    "p99": 25.009,
+    "p999": 25.26,
+    "max": 25.26,
+    "jitter": 0.0
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.4
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss5",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 5
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.987595008
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 6,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 29.019,
+   "p99": 29.019,
+   "p999": 96.579,
+   "max": 96.58,
+   "jitter": 0.411,
+   "wire": {
+    "up": {
+     "bytes": 189426,
+     "packets": 1974,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1857746,
+     "packets": 5566,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 980,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.012,
+   "p95": 25.18,
+   "p99": 30.86,
+   "p999": 32.306,
+   "max": 84.805,
+   "jitter": 0.323,
+   "wire": {
+    "up": {
+     "bytes": 130162,
+     "packets": 1356,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 37621410,
+     "packets": 28374,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.430339,
+   "20M": 2.531610666666667
+  },
+  "down": {
+   "mbps": 76.26479566670606,
+   "steady_mbps": 77.42116632413173,
+   "min_mbps": 69.18664217510923,
+   "cov": 0.046249115009510754,
+   "retrans": 0,
+   "intervals": [
+    39.8,
+    79.7,
+    77.6,
+    79.7,
+    79.7,
+    73.4,
+    79.7,
+    77.6,
+    77.6,
+    77.5,
+    79.7,
+    77.6,
+    73.4,
+    73.3,
+    77.6,
+    79.7,
+    69.2,
+    86.0,
+    69.3,
+    83.9,
+    77.5,
+    79.7,
+    77.6,
+    77.6,
+    77.6,
+    77.6,
+    77.6,
+    77.6,
+    77.6,
+    75.5
+   ],
+   "wire_ratio": 1.2948907700074472,
+   "wire": {
+    "up": {
+     "bytes": 4917522,
+     "packets": 32597,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 185168800,
+     "packets": 124594,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 2,
+    "dup": 0,
+    "min": 25.002,
+    "p50": 26.34,
+    "p95": 38.279,
+    "p99": 42.988,
+    "p999": 116.579,
+    "max": 116.579,
+    "jitter": 1.459
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:55640 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50005/50626/1076 us (min/smoothed/var) qdelay 4 jitter 5 loss 5.73% link 5.73% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 27658 parity 14673 retx 19 acks 8845 bytes 4400964 qdrop 0 tlp 2 queue 0 window 0/1024 merged 16744\n  rx: data 170106 parity 32595 retx 1533 acks 2264 bytes 283549476 fixed 8540 lost 0 dup 809 late 0 held 103174 holding 0 missing 0 reorder 0 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:55640 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50580/343 us (min/smoothed/var) qdelay 4 jitter 774 loss 5.68% link 3.66% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 177837 parity 34420 retx 1610 acks 2366 bytes 299192596 qdrop 0 tlp 1 queue 0 window 0/4096 merged 182574\n  rx: data 26273 parity 13944 retx 18 acks 8432 bytes 4179228 fixed 1399 lost 0 dup 14 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 11.2
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss5",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 5
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 4,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 29.019,
+   "p999": 96.579,
+   "max": 150.579,
+   "jitter": 0.76,
+   "wire": {
+    "up": {
+     "bytes": 188310,
+     "packets": 1963,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1555184,
+     "packets": 4661,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 989,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.012,
+   "p95": 25.176,
+   "p99": 30.976,
+   "p999": 32.309,
+   "max": 84.258,
+   "jitter": 0.798,
+   "wire": {
+    "up": {
+     "bytes": 128026,
+     "packets": 1334,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 37609476,
+     "packets": 28365,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.4310856666666667,
+   "20M": 2.5270306666666666
+  },
+  "down": {
+   "mbps": 75.70486053728617,
+   "steady_mbps": 76.89505564775621,
+   "min_mbps": 67.0605787665322,
+   "cov": 0.0436615829109537,
+   "retrans": 0,
+   "intervals": [
+    41.9,
+    77.6,
+    71.3,
+    65.0,
+    90.2,
+    79.7,
+    77.6,
+    67.1,
+    86.0,
+    77.7,
+    77.5,
+    75.5,
+    75.5,
+    77.6,
+    77.6,
+    79.7,
+    73.4,
+    73.4,
+    73.5,
+    75.4,
+    73.4,
+    79.7,
+    77.6,
+    79.7,
+    77.6,
+    77.6,
+    77.6,
+    79.7,
+    77.6,
+    77.6
+   ],
+   "wire_ratio": 1.3015353976854658,
+   "wire": {
+    "up": {
+     "bytes": 4811296,
+     "packets": 31908,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 184754220,
+     "packets": 124296,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.005,
+    "p50": 26.46,
+    "p95": 38.179,
+    "p99": 41.88,
+    "p999": 48.38,
+    "max": 48.38,
+    "jitter": 2.159
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:49786 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50005/51007/1777 us (min/smoothed/var) qdelay 20 jitter 15 loss 6.03% link 6.03% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 28045 parity 15051 retx 41 acks 8765 bytes 4485308 qdrop 0 tlp 2 queue 0 window 0/1024 merged 17154\n  rx: data 169091 parity 32840 retx 1423 acks 2337 bytes 283444976 fixed 8665 lost 2 dup 715 late 0 held 99166 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:49786 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50224/237 us (min/smoothed/var) qdelay 16 jitter 621 loss 5.96% link 3.15% bw 0 KB/s pace 0 KB/s cwnd 2375392 inflight 0 open\n  tx: data 177043 parity 34804 retx 1489 acks 2445 bytes 299495608 qdrop 0 tlp 0 queue 0 window 0/4096 merged 180890\n  rx: data 26635 parity 14297 retx 39 acks 8327 bytes 4256084 fixed 1438 lost 0 dup 28 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.0
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss10",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 10.100369664
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1792,
+   "loss_pct": 10.4,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 18732,
+   "loss_pct": 10.072,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 26.426205333333332,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.48931912340794487,
+   "steady_mbps": 0.43686112772730795,
+   "min_mbps": 0.0,
+   "cov": 1.949359053970131,
+   "retrans": 76,
+   "intervals": [
+    2.1,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 1.482269287109375,
+   "wire": {
+    "up": {
+     "bytes": 68746,
+     "packets": 489,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1359988,
+     "packets": 1576,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 678,
+    "loss_pct": 9.6,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.009,
+    "p50": 25.009,
+    "p95": 25.009,
+    "p99": 25.009,
+    "p999": 25.189,
+    "max": 25.189,
+    "jitter": 0.0
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss10",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 11.05036928
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1811,
+   "loss_pct": 9.45,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.02,
+   "max": 25.02,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 18668,
+   "loss_pct": 10.379,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 292,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204518,
+     "packets": 20835,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 18.589558666666665,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.41941639149252413,
+   "steady_mbps": 0.4369064895836922,
+   "min_mbps": 0.0,
+   "cov": 1.9493588689626018,
+   "retrans": 72,
+   "intervals": [
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 1.51318359375,
+   "wire": {
+    "up": {
+     "bytes": 60782,
+     "packets": 437,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1190016,
+     "packets": 1464,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 687,
+    "loss_pct": 8.4,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.009,
+    "p95": 25.009,
+    "p99": 25.009,
+    "p999": 25.009,
+    "max": 25.009,
+    "jitter": 0.0
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.5
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss10",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.98761472
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 7,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 29.019,
+   "p99": 29.02,
+   "p999": 150.58,
+   "max": 276.58,
+   "jitter": 0.428,
+   "wire": {
+    "up": {
+     "bytes": 188628,
+     "packets": 1966,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1934466,
+     "packets": 5798,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 1972,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.014,
+   "p95": 29.56,
+   "p99": 33.24,
+   "p999": 33.955,
+   "max": 34.28,
+   "jitter": 0.961,
+   "wire": {
+    "up": {
+     "bytes": 114346,
+     "packets": 1191,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 42009102,
+     "packets": 31682,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.7880393333333333,
+   "20M": 2.9377443333333333
+  },
+  "down": {
+   "mbps": 65.2897609597529,
+   "steady_mbps": 69.46815375582021,
+   "min_mbps": 56.65482989104333,
+   "cov": 0.07448303343994943,
+   "retrans": 0,
+   "intervals": [
+    14.7,
+    31.5,
+    50.3,
+    60.8,
+    69.2,
+    65.0,
+    71.3,
+    73.4,
+    56.7,
+    67.1,
+    73.4,
+    73.4,
+    56.7,
+    75.5,
+    75.5,
+    65.0,
+    69.3,
+    71.3,
+    73.4,
+    71.4,
+    65.0,
+    67.1,
+    77.6,
+    67.1,
+    73.4,
+    65.1,
+    71.2,
+    69.2,
+    71.3,
+    67.1
+   ],
+   "wire_ratio": 1.4264955214310509,
+   "wire": {
+    "up": {
+     "bytes": 3360538,
+     "packets": 22589,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 174633362,
+     "packets": 117472,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 1,
+    "dup": 0,
+    "min": 25.001,
+    "p50": 27.377,
+    "p95": 40.68,
+    "p99": 46.7,
+    "p999": 89.14,
+    "max": 89.14,
+    "jitter": 2.804
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:37731 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50007/50976/1716 us (min/smoothed/var) qdelay 12 jitter 15 loss 11.56% link 11.56% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 17540 parity 14935 retx 52 acks 8506 bytes 3382492 qdrop 0 tlp 4 queue 0 window 0/1024 merged 15904\n  rx: data 147064 parity 46991 retx 799 acks 2174 bytes 270713444 fixed 15954 lost 0 dup 443 late 0 held 101723 holding 0 missing 0 reorder 0 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:37731 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50733/387 us (min/smoothed/var) qdelay 16 jitter 268 loss 10.68% link 8.98% bw 0 KB/s pace 0 KB/s cwnd 2268372 inflight 0 open\n  tx: data 162575 parity 52250 retx 887 acks 2396 bytes 300888852 qdrop 0 tlp 1 queue 0 window 0/2048 merged 182963\n  rx: data 15904 parity 13469 retx 48 acks 7658 bytes 3054684 fixed 1663 lost 0 dup 27 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.1
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss10",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.467614464
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 13,
+   "dup": 0,
+   "min": 25.02,
+   "p50": 25.02,
+   "p95": 29.02,
+   "p99": 29.02,
+   "p999": 106.58,
+   "max": 166.58,
+   "jitter": 0.203,
+   "wire": {
+    "up": {
+     "bytes": 187932,
+     "packets": 1958,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1955608,
+     "packets": 5859,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 1935,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.013,
+   "p95": 28.941,
+   "p99": 32.32,
+   "p999": 32.988,
+   "max": 33.215,
+   "jitter": 0.669,
+   "wire": {
+    "up": {
+     "bytes": 119272,
+     "packets": 1243,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 42641646,
+     "packets": 32160,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.5201386666666666,
+   "20M": 2.887431
+  },
+  "down": {
+   "mbps": 67.94590837938266,
+   "steady_mbps": 68.6808550418482,
+   "min_mbps": 50.3054896021294,
+   "cov": 0.09344006003944151,
+   "retrans": 0,
+   "intervals": [
+    37.7,
+    69.2,
+    75.5,
+    75.5,
+    67.1,
+    65.0,
+    69.2,
+    71.3,
+    58.8,
+    50.3,
+    54.5,
+    69.2,
+    69.2,
+    71.3,
+    71.3,
+    69.3,
+    73.4,
+    71.3,
+    73.4,
+    71.3,
+    73.4,
+    73.4,
+    60.8,
+    77.6,
+    65.0,
+    73.4,
+    71.3,
+    71.2,
+    73.4,
+    65.0
+   ],
+   "wire_ratio": 1.4190155154883617,
+   "wire": {
+    "up": {
+     "bytes": 3166846,
+     "packets": 21398,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 180785392,
+     "packets": 121458,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 1,
+    "dup": 0,
+    "min": 25.0,
+    "p50": 28.178,
+    "p95": 43.46,
+    "p99": 52.74,
+    "p999": 87.22,
+    "max": 87.22,
+    "jitter": 6.252
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:57073 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50006/51501/2536 us (min/smoothed/var) qdelay 12 jitter 15 loss 11.16% link 11.16% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 15878 parity 13874 retx 43 acks 8536 bytes 3098380 qdrop 0 tlp 4 queue 0 window 0/1024 merged 14705\n  rx: data 150945 parity 45633 retx 1184 acks 1914 bytes 274270744 fixed 16268 lost 1 dup 637 late 0 held 110217 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:57073 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50885/979 us (min/smoothed/var) qdelay 8 jitter 537 loss 11.09% link 9.06% bw 11543 KB/s pace 15866 KB/s cwnd 1298609 inflight 0 up\n  tx: data 166577 parity 50779 retx 1332 acks 2115 bytes 305104716 qdrop 0 tlp 1 queue 0 window 0/4096 merged 189385\n  rx: data 14326 parity 12443 retx 38 acks 7649 bytes 2783820 fixed 1579 lost 0 dup 27 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.0
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss20",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 50,
+   "rtt": 80,
+   "loss": 20
+  },
+  "conn": {
+   "up": true,
+   "secs": 11.080369664000001
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1583,
+   "loss_pct": 20.85,
+   "reorder": 0,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.0,
+   "p95": 40.019,
+   "p99": 40.019,
+   "p999": 40.019,
+   "max": 40.019,
+   "jitter": 0.005,
+   "wire": {
+    "up": {
+     "bytes": 458,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628496,
+     "packets": 2004,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 10410,
+   "recv": 8342,
+   "loss_pct": 19.866,
+   "reorder": 0,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.01,
+   "p95": 40.019,
+   "p99": 40.02,
+   "p999": 40.02,
+   "max": 40.02,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 292,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 13595808,
+     "packets": 10414,
+     "drops": 0
+    }
+   },
+   "pps": 1041
+  },
+  "fetch": {
+   "1M": 60.0,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.06990272725539452,
+   "steady_mbps": 0.08738133333333332,
+   "min_mbps": 0.0,
+   "cov": 4.79583152331272,
+   "retrans": 40,
+   "intervals": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 3.540374755859375,
+   "wire": {
+    "up": {
+     "bytes": 22934,
+     "packets": 159,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 464044,
+     "packets": 980,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 595,
+    "loss_pct": 20.667,
+    "reorder": 0,
+    "dup": 0,
+    "min": 40.0,
+    "p50": 40.0,
+    "p95": 40.003,
+    "p99": 40.003,
+    "p999": 40.017,
+    "max": 40.017,
+    "jitter": 0.001
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.4
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "loss20",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 50,
+   "rtt": 80,
+   "loss": 20
+  },
+  "conn": {
+   "up": true,
+   "secs": 12.080389376000001
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1608,
+   "loss_pct": 19.6,
+   "reorder": 0,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.0,
+   "p95": 40.019,
+   "p99": 40.019,
+   "p999": 40.019,
+   "max": 40.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 10410,
+   "recv": 8323,
+   "loss_pct": 20.048,
+   "reorder": 0,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.01,
+   "p95": 40.019,
+   "p99": 40.02,
+   "p999": 40.02,
+   "max": 40.02,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 13595544,
+     "packets": 10412,
+     "drops": 0
+    }
+   },
+   "pps": 1041
+  },
+  "fetch": {
+   "1M": 60.0,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.06990272725539452,
+   "steady_mbps": 0.0873357425491862,
+   "min_mbps": 0.0,
+   "cov": 4.79583152331272,
+   "retrans": 46,
+   "intervals": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 3.7331695556640625,
+   "wire": {
+    "up": {
+     "bytes": 24482,
+     "packets": 173,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 489314,
+     "packets": 997,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 608,
+    "loss_pct": 18.933,
+    "reorder": 0,
+    "dup": 0,
+    "min": 40.0,
+    "p50": 40.0,
+    "p95": 40.004,
+    "p99": 40.004,
+    "p999": 40.016,
+    "max": 40.016,
+    "jitter": 0.002
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 4.0
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss20",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 50,
+   "rtt": 80,
+   "loss": 20
+  },
+  "conn": {
+   "up": true,
+   "secs": 1.3974750720000002
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 19,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.0,
+   "p95": 44.019,
+   "p99": 44.019,
+   "p999": 232.359,
+   "max": 242.339,
+   "jitter": 0.904,
+   "wire": {
+    "up": {
+     "bytes": 188438,
+     "packets": 1963,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 3104092,
+     "packets": 9299,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 10410,
+   "recv": 10410,
+   "loss_pct": 0.0,
+   "reorder": 1941,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.017,
+   "p95": 50.942,
+   "p99": 53.515,
+   "p999": 57.35,
+   "max": 59.28,
+   "jitter": 1.058,
+   "wire": {
+    "up": {
+     "bytes": 74764,
+     "packets": 779,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 28049016,
+     "packets": 21155,
+     "drops": 0
+    }
+   },
+   "pps": 1041
+  },
+  "fetch": {
+   "1M": 1.7132193333333332,
+   "20M": 7.045370666666667
+  },
+  "down": {
+   "mbps": 23.76696053946537,
+   "steady_mbps": 24.553286485347826,
+   "min_mbps": 8.393644021513971,
+   "cov": 0.2705768448425641,
+   "retrans": 1,
+   "intervals": [
+    8.4,
+    31.4,
+    12.6,
+    31.5,
+    18.9,
+    21.0,
+    29.4,
+    25.2,
+    12.6,
+    29.3,
+    8.4,
+    27.3,
+    23.1,
+    29.4,
+    18.9,
+    25.2,
+    23.1,
+    35.6,
+    29.4,
+    25.2,
+    27.3,
+    14.7,
+    33.6,
+    31.4,
+    18.9,
+    25.2,
+    23.1,
+    21.0,
+    18.9,
+    33.5
+   ],
+   "wire_ratio": 1.7834214603199678,
+   "wire": {
+    "up": {
+     "bytes": 1432812,
+     "packets": 9707,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 79477250,
+     "packets": 54020,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 11,
+    "dup": 0,
+    "min": 40.0,
+    "p50": 44.098,
+    "p95": 66.82,
+    "p99": 149.44,
+    "p999": 263.5,
+    "max": 263.5,
+    "jitter": 6.186
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:41611 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 80009/83960/5583 us (min/smoothed/var) qdelay 5 jitter 120 loss 18.65% link 18.65% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 9489 parity 14708 retx 217 acks 6821 bytes 2540980 qdrop 0 tlp 26 queue 0 window 0/1024 merged 15274\n  rx: data 79564 parity 45912 retx 3417 acks 1216 bytes 169775796 fixed 17333 lost 28 dup 1673 late 0 held 67494 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:41611 established passive mss 1460 connects 1 resets 0\n  path: rtt 80000/82269/2953 us (min/smoothed/var) qdelay 16 jitter 221 loss 22.10% link 19.60% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 95252 parity 57609 retx 4302 acks 1506 bytes 212663348 qdrop 0 tlp 6 queue 0 window 0/4096 merged 112918\n  rx: data 7843 parity 11799 retx 179 acks 5493 bytes 2044548 fixed 1755 lost 0 dup 109 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 9.3
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "loss20",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 50,
+   "rtt": 80,
+   "loss": 20
+  },
+  "conn": {
+   "up": true,
+   "secs": 1.3974750720000002
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 17,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.0,
+   "p95": 44.019,
+   "p99": 44.019,
+   "p999": 322.339,
+   "max": 352.339,
+   "jitter": 1.336,
+   "wire": {
+    "up": {
+     "bytes": 186648,
+     "packets": 1944,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 3085196,
+     "packets": 9241,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 10410,
+   "recv": 10410,
+   "loss_pct": 0.0,
+   "reorder": 1967,
+   "dup": 0,
+   "min": 40.0,
+   "p50": 40.017,
+   "p95": 51.381,
+   "p99": 54.786,
+   "p999": 55.86,
+   "max": 56.705,
+   "jitter": 1.874,
+   "wire": {
+    "up": {
+     "bytes": 77284,
+     "packets": 806,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27444402,
+     "packets": 20700,
+     "drops": 0
+    }
+   },
+   "pps": 1041
+  },
+  "fetch": {
+   "1M": 1.5535196666666666,
+   "20M": 7.961290000000001
+  },
+  "down": {
+   "mbps": 24.396118492624993,
+   "steady_mbps": 24.90433552919484,
+   "min_mbps": 6.289946612205223,
+   "cov": 0.3319283314212529,
+   "retrans": 7,
+   "intervals": [
+    8.4,
+    6.3,
+    33.6,
+    25.2,
+    33.6,
+    27.3,
+    10.5,
+    33.6,
+    27.3,
+    10.5,
+    31.5,
+    33.6,
+    29.3,
+    29.4,
+    29.4,
+    6.3,
+    33.6,
+    25.2,
+    10.5,
+    27.3,
+    21.0,
+    31.5,
+    31.5,
+    27.2,
+    25.2,
+    31.5,
+    16.8,
+    16.8,
+    27.3,
+    31.5
+   ],
+   "wire_ratio": 1.7117304323737463,
+   "wire": {
+    "up": {
+     "bytes": 1548502,
+     "packets": 10408,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 78301616,
+     "packets": 53354,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 749,
+    "loss_pct": 0.133,
+    "reorder": 10,
+    "dup": 0,
+    "min": 40.0,
+    "p50": 45.881,
+    "p95": 73.398,
+    "p99": 140.36,
+    "p999": 426.54,
+    "max": 426.54,
+    "jitter": 3.417
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:33471 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 80007/82739/1889 us (min/smoothed/var) qdelay 12 jitter 331 loss 21.58% link 21.58% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 9160 parity 14613 retx 185 acks 6769 bytes 2494084 qdrop 0 tlp 18 queue 0 window 0/1024 merged 15134\n  rx: data 79148 parity 46308 retx 2741 acks 1251 bytes 169935532 fixed 17849 lost 34 dup 1345 late 0 held 66737 holding 0 missing 0 reorder 0 us window 4096 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:33471 established passive mss 1460 connects 1 resets 0\n  path: rtt 80000/83665/2887 us (min/smoothed/var) qdelay 0 jitter 368 loss 22.58% link 20.36% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 95686 parity 58032 retx 3415 acks 1588 bytes 212855768 qdrop 0 tlp 6 queue 0 window 0/4096 merged 107601\n  rx: data 7473 parity 11710 retx 147 acks 5406 bytes 1996684 fixed 1772 lost 0 dup 85 late 0 held 0 holding 0 missing 0 reorder 0 us window 1024 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 9.1
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "burst",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": "gemodel 0.5% 20%"
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1932,
+   "loss_pct": 3.4,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20367,
+   "loss_pct": 2.223,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204064,
+     "packets": 20832,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 1.2463403333333334,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 2.93591454472657,
+   "steady_mbps": 3.2331167361165645,
+   "min_mbps": 0.0,
+   "cov": 0.5289907746993667,
+   "retrans": 80,
+   "intervals": [
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    4.2,
+    4.2,
+    4.2,
+    6.3,
+    4.2,
+    6.3,
+    4.2,
+    4.2,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    4.2,
+    2.1,
+    2.1,
+    2.1,
+    4.2,
+    4.2,
+    4.2
+   ],
+   "wire_ratio": 1.170866466703869,
+   "wire": {
+    "up": {
+     "bytes": 291600,
+     "packets": 2112,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 6445648,
+     "packets": 4982,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 735,
+    "loss_pct": 2.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.003,
+    "p50": 25.003,
+    "p95": 25.004,
+    "p99": 25.02,
+    "p999": 25.104,
+    "max": 25.104,
+    "jitter": 0.005
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.3
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "burst",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": "gemodel 0.5% 20%"
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1980,
+   "loss_pct": 1.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20345,
+   "loss_pct": 2.328,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 116,
+     "packets": 2,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 27204022,
+     "packets": 20831,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 1.073319,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 3.355331131940193,
+   "steady_mbps": 3.495187166060013,
+   "min_mbps": 0.0,
+   "cov": 0.4795607464708373,
+   "retrans": 103,
+   "intervals": [
+    6.3,
+    6.3,
+    4.2,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    4.2,
+    2.1,
+    4.2,
+    4.2,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    4.2,
+    2.1,
+    4.2,
+    4.2,
+    2.1,
+    4.2,
+    2.1,
+    6.3,
+    4.2,
+    8.4,
+    4.2,
+    4.2
+   ],
+   "wire_ratio": 1.1612024307250977,
+   "wire": {
+    "up": {
+     "bytes": 338396,
+     "packets": 2446,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 7305654,
+     "packets": 5555,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 737,
+    "loss_pct": 1.733,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.008,
+    "p50": 25.008,
+    "p95": 25.009,
+    "p99": 25.02,
+    "p999": 26.409,
+    "max": 26.409,
+    "jitter": 0.003
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.7
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "burst",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": "gemodel 0.5% 20%"
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 42,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 106.582,
+   "p999": 146.579,
+   "max": 146.579,
+   "jitter": 0.049,
+   "wire": {
+    "up": {
+     "bytes": 187146,
+     "packets": 1949,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1564786,
+     "packets": 4688,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 436,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.011,
+   "p95": 25.042,
+   "p99": 87.69,
+   "p999": 93.065,
+   "max": 148.573,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 144592,
+     "packets": 1505,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 35599302,
+     "packets": 26850,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.5255326666666666,
+   "20M": 2.7728176666666666
+  },
+  "down": {
+   "mbps": 74.37650675800761,
+   "steady_mbps": 76.45870611564588,
+   "min_mbps": 60.81254363909748,
+   "cov": 0.09729528801645733,
+   "retrans": 0,
+   "intervals": [
+    27.2,
+    67.2,
+    73.4,
+    67.1,
+    75.5,
+    86.0,
+    77.6,
+    73.4,
+    69.2,
+    92.3,
+    84.0,
+    77.5,
+    75.5,
+    71.3,
+    81.8,
+    67.1,
+    88.1,
+    69.2,
+    86.0,
+    69.3,
+    73.3,
+    83.9,
+    75.5,
+    73.5,
+    79.6,
+    75.5,
+    60.8,
+    83.9,
+    79.7,
+    67.1
+   ],
+   "wire_ratio": 1.2906140635784407,
+   "wire": {
+    "up": {
+     "bytes": 5766538,
+     "packets": 37983,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 179989822,
+     "packets": 120882,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 12,
+    "dup": 0,
+    "min": 25.0,
+    "p50": 26.84,
+    "p95": 35.237,
+    "p99": 90.04,
+    "p999": 100.421,
+    "max": 100.421,
+    "jitter": 2.305
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:52088 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50004/51620/2654 us (min/smoothed/var) qdelay 7 jitter 7 loss 3.26% link 1.80% bw 829 KB/s pace 844 KB/s cwnd 93269 inflight 0 cruise\n  tx: data 42355 parity 13906 retx 1276 acks 8980 bytes 5980412 qdrop 0 tlp 2 queue 0 window 0/2048 merged 18380\n  rx: data 175359 parity 27238 retx 4133 acks 2168 bytes 284340780 fixed 1716 lost 0 dup 1702 late 0 held 74217 holding 0 missing 0 reorder 0 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:52088 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/52732/3920 us (min/smoothed/var) qdelay 8 jitter 727 loss 3.27% link 1.95% bw 0 KB/s pace 0 KB/s cwnd 2594412 inflight 0 open\n  tx: data 175373 parity 27884 retx 4233 acks 2217 bytes 291185096 qdrop 0 tlp 2 queue 0 window 0/4096 merged 175483\n  rx: data 42708 parity 13581 retx 1242 acks 8757 bytes 5850620 fixed 203 lost 0 dup 556 late 0 held 0 holding 0 missing 0 reorder 0 us window 1024 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 11.3
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "burst",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 50,
+   "loss": "gemodel 0.5% 20%"
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 10,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 116.58,
+   "max": 126.579,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 190668,
+     "packets": 1987,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1308984,
+     "packets": 3923,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 455,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.012,
+   "p95": 25.05,
+   "p99": 88.116,
+   "p999": 92.844,
+   "max": 145.703,
+   "jitter": 0.069,
+   "wire": {
+    "up": {
+     "bytes": 145930,
+     "packets": 1518,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 35723904,
+     "packets": 26943,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.502099,
+   "20M": 2.7329710000000005
+  },
+  "down": {
+   "mbps": 72.83922935024117,
+   "steady_mbps": 74.88367089947874,
+   "min_mbps": 46.107833387815106,
+   "cov": 0.14354207367012714,
+   "retrans": 0,
+   "intervals": [
+    35.6,
+    65.0,
+    65.0,
+    71.3,
+    73.4,
+    77.7,
+    81.7,
+    81.8,
+    81.8,
+    65.1,
+    77.5,
+    77.6,
+    73.4,
+    88.1,
+    73.5,
+    94.3,
+    77.6,
+    67.1,
+    73.4,
+    71.4,
+    46.1,
+    50.3,
+    73.4,
+    83.9,
+    65.0,
+    88.2,
+    71.3,
+    83.8,
+    75.5,
+    75.5
+   ],
+   "wire_ratio": 1.2718798587967475,
+   "wire": {
+    "up": {
+     "bytes": 5786290,
+     "packets": 38043,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 173709566,
+     "packets": 116742,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 11,
+    "dup": 0,
+    "min": 25.0,
+    "p50": 26.257,
+    "p95": 37.66,
+    "p99": 85.8,
+    "p999": 112.497,
+    "max": 112.497,
+    "jitter": 1.001
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:55510 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50004/51677/2573 us (min/smoothed/var) qdelay 20 jitter 15 loss 5.47% link 5.01% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 41242 parity 14885 retx 1308 acks 8927 bytes 5972972 qdrop 0 tlp 2 queue 0 window 0/2048 merged 19940\n  rx: data 172896 parity 24990 retx 4235 acks 2167 bytes 278241420 fixed 1711 lost 0 dup 1692 late 0 held 73356 holding 0 missing 0 reorder 0 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:55510 established passive mss 1460 connects 1 resets 0\n  path: rtt 50001/50774/1011 us (min/smoothed/var) qdelay 8 jitter 468 loss 7.33% link 2.16% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 172915 parity 25560 retx 4328 acks 2232 bytes 285239092 qdrop 0 tlp 0 queue 0 window 0/4096 merged 169020\n  rx: data 41613 parity 14520 retx 1278 acks 8741 bytes 5837564 fixed 241 lost 0 dup 612 late 0 held 0 holding 0 missing 0 reorder 0 us window 1024 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 10.6
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "mobile",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 80,
+   "loss": 2,
+   "jitter": 10,
+   "jcorr": 50,
+   "buf_ms": 200
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.318449152
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1958,
+   "loss_pct": 2.1,
+   "reorder": 251,
+   "dup": 0,
+   "min": 30.019,
+   "p50": 40.1,
+   "p95": 49.179,
+   "p99": 49.78,
+   "p999": 49.98,
+   "max": 50.0,
+   "jitter": 6.785,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4071,
+   "loss_pct": 2.139,
+   "reorder": 2220,
+   "dup": 0,
+   "min": 30.014,
+   "p50": 40.076,
+   "p95": 49.158,
+   "p99": 49.839,
+   "p999": 60.822,
+   "max": 71.215,
+   "jitter": 5.709,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 5433044,
+     "packets": 4162,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 6.858872333333333,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.9786381815755233,
+   "steady_mbps": 0.8738943295629881,
+   "min_mbps": 0.0,
+   "cov": 1.1832160342705194,
+   "retrans": 39,
+   "intervals": [
+    2.1,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1
+   ],
+   "wire_ratio": 1.2687476021902901,
+   "wire": {
+    "up": {
+     "bytes": 170794,
+     "packets": 1217,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 2328162,
+     "packets": 2247,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 732,
+    "loss_pct": 2.4,
+    "reorder": 0,
+    "dup": 0,
+    "min": 30.05,
+    "p50": 39.99,
+    "p95": 49.15,
+    "p99": 49.91,
+    "p999": 49.99,
+    "max": 49.99,
+    "jitter": 7.721
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 3.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "mobile",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 80,
+   "loss": 2,
+   "jitter": 10,
+   "jcorr": 50,
+   "buf_ms": 200
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.30282905600000004
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1959,
+   "loss_pct": 2.05,
+   "reorder": 224,
+   "dup": 0,
+   "min": 30.02,
+   "p50": 40.159,
+   "p95": 49.12,
+   "p99": 49.839,
+   "p999": 49.98,
+   "max": 49.98,
+   "jitter": 6.272,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4069,
+   "loss_pct": 2.188,
+   "reorder": 2167,
+   "dup": 0,
+   "min": 30.013,
+   "p50": 39.697,
+   "p95": 48.965,
+   "p99": 49.781,
+   "p999": 49.97,
+   "max": 50.003,
+   "jitter": 6.443,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 5433044,
+     "packets": 4162,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 4.267766333333333,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 1.3281519063929932,
+   "steady_mbps": 1.3107270687204726,
+   "min_mbps": 0.0,
+   "cov": 0.7745967315694341,
+   "retrans": 44,
+   "intervals": [
+    0.0,
+    4.2,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    2.1,
+    2.1,
+    0.0,
+    2.1,
+    2.1,
+    0.0
+   ],
+   "wire_ratio": 1.216090152138158,
+   "wire": {
+    "up": {
+     "bytes": 237196,
+     "packets": 1686,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 3028512,
+     "packets": 2722,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 735,
+    "loss_pct": 2.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 30.007,
+    "p50": 39.367,
+    "p95": 48.787,
+    "p99": 49.667,
+    "p999": 49.907,
+    "max": 49.907,
+    "jitter": 6.125
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 3.5
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "mobile",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 80,
+   "loss": 2,
+   "jitter": 10,
+   "jcorr": 50,
+   "buf_ms": 200
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.40889497599999997
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 185,
+   "dup": 0,
+   "min": 30.019,
+   "p50": 37.979,
+   "p95": 47.699,
+   "p99": 49.619,
+   "p999": 53.599,
+   "max": 179.359,
+   "jitter": 4.158,
+   "wire": {
+    "up": {
+     "bytes": 133674,
+     "packets": 1393,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1300926,
+     "packets": 3898,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 2173,
+   "dup": 0,
+   "min": 30.011,
+   "p50": 39.454,
+   "p95": 48.739,
+   "p99": 51.349,
+   "p999": 63.699,
+   "max": 66.83,
+   "jitter": 5.281,
+   "wire": {
+    "up": {
+     "bytes": 73348,
+     "packets": 765,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 7366110,
+     "packets": 5558,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 1.1750523333333334,
+   "20M": 11.621079333333334
+  },
+  "down": {
+   "mbps": 14.889401009214366,
+   "steady_mbps": 14.94230143369839,
+   "min_mbps": 2.0969212753866695,
+   "cov": 0.2757259423005504,
+   "retrans": 0,
+   "intervals": [
+    8.4,
+    14.7,
+    14.7,
+    16.8,
+    16.8,
+    16.8,
+    14.7,
+    8.4,
+    18.9,
+    12.6,
+    14.7,
+    16.8,
+    16.8,
+    16.8,
+    14.7,
+    8.4,
+    21.0,
+    14.7,
+    14.7,
+    16.8,
+    18.9,
+    12.6,
+    18.9,
+    12.6,
+    18.9,
+    16.8,
+    16.8,
+    12.6,
+    18.9,
+    2.1
+   ],
+   "wire_ratio": 1.279955438604937,
+   "wire": {
+    "up": {
+     "bytes": 1052326,
+     "packets": 7184,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 35734226,
+     "packets": 25076,
+     "drops": 365
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 37,
+    "dup": 0,
+    "min": 30.012,
+    "p50": 57.912,
+    "p95": 230.38,
+    "p99": 244.392,
+    "p999": 541.952,
+    "max": 541.952,
+    "jitter": 13.5
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:54200 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 61815/109593/55748 us (min/smoothed/var) qdelay 3922 jitter 6707 loss 2.55% link 2.55% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 13655 parity 6412 retx 7 acks 6809 bytes 2087756 qdrop 0 tlp 0 queue 0 window 0/512 merged 5363\n  rx: data 77772 parity 9207 retx 4930 acks 2564 bytes 120158672 fixed 4883 lost 0 dup 5916 late 0 held 59282 holding 0 missing 0 reorder 24050 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:54200 established passive mss 1460 connects 1 resets 0\n  path: rtt 62920/97889/20634 us (min/smoothed/var) qdelay 17370 jitter 5467 loss 14.67% link 0.91% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 76739 parity 9736 retx 5709 acks 2625 bytes 127610456 qdrop 0 tlp 0 queue 0 window 0/2048 merged 23803\n  rx: data 13410 parity 6293 retx 7 acks 6671 bytes 2049188 fixed 3000 lost 0 dup 2755 late 0 held 0 holding 0 missing 0 reorder 24075 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.2
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "mobile",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 80,
+   "loss": 2,
+   "jitter": 10,
+   "jcorr": 50,
+   "buf_ms": 200
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.383055104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 185,
+   "dup": 0,
+   "min": 30.019,
+   "p50": 37.979,
+   "p95": 47.799,
+   "p99": 49.639,
+   "p999": 145.999,
+   "max": 147.839,
+   "jitter": 6.96,
+   "wire": {
+    "up": {
+     "bytes": 132996,
+     "packets": 1387,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1302012,
+     "packets": 3903,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 2161,
+   "dup": 0,
+   "min": 30.017,
+   "p50": 39.524,
+   "p95": 48.646,
+   "p99": 51.115,
+   "p999": 61.767,
+   "max": 64.585,
+   "jitter": 5.885,
+   "wire": {
+    "up": {
+     "bytes": 72820,
+     "packets": 759,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 7362090,
+     "packets": 5554,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 1.0427456666666666,
+   "20M": 11.223937333333334
+  },
+  "down": {
+   "mbps": 14.609748886381256,
+   "steady_mbps": 14.766981866708889,
+   "min_mbps": 8.389279053677203,
+   "cov": 0.22998459275248767,
+   "retrans": 0,
+   "intervals": [
+    6.3,
+    16.8,
+    16.8,
+    16.8,
+    12.6,
+    14.7,
+    14.7,
+    8.4,
+    16.8,
+    21.0,
+    12.6,
+    16.8,
+    10.5,
+    18.9,
+    14.7,
+    8.4,
+    8.4,
+    12.6,
+    12.6,
+    16.8,
+    18.9,
+    14.7,
+    16.8,
+    16.8,
+    12.6,
+    18.9,
+    14.7,
+    16.8,
+    16.8,
+    14.7
+   ],
+   "wire_ratio": 1.2693876421622683,
+   "wire": {
+    "up": {
+     "bytes": 1034182,
+     "packets": 7053,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 34773666,
+     "packets": 24511,
+     "drops": 96
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 36,
+    "dup": 0,
+    "min": 30.138,
+    "p50": 59.16,
+    "p95": 224.858,
+    "p99": 241.8,
+    "p999": 266.678,
+    "max": 266.678,
+    "jitter": 9.271
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:58599 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 61023/78355/12298 us (min/smoothed/var) qdelay 1653 jitter 4442 loss 2.58% link 2.58% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 13386 parity 6460 retx 6 acks 6498 bytes 2064740 qdrop 0 tlp 0 queue 0 window 0/512 merged 5342\n  rx: data 75815 parity 9159 retx 2257 acks 2617 bytes 117265648 fixed 4910 lost 0 dup 4794 late 0 held 57997 holding 0 missing 0 reorder 23225 us window 2048 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:58599 established passive mss 1460 connects 1 resets 0\n  path: rtt 63140/83037/9846 us (min/smoothed/var) qdelay 4952 jitter 8290 loss 3.46% link 1.46% bw 0 KB/s pace 0 KB/s cwnd 632076 inflight 0 open\n  tx: data 75931 parity 9584 retx 2364 acks 2649 bytes 121346908 qdrop 0 tlp 0 queue 0 window 0/2048 merged 12662\n  rx: data 13134 parity 6345 retx 6 acks 6361 bytes 2025964 fixed 2893 lost 0 dup 2641 late 0 held 0 holding 0 missing 0 reorder 20725 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.0
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "lfn1",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 200,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.8000693759999999
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1985,
+   "loss_pct": 0.75,
+   "reorder": 0,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.0,
+   "p95": 100.019,
+   "p99": 100.019,
+   "p999": 100.019,
+   "max": 100.019,
+   "jitter": 0.005,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41217,
+   "loss_pct": 1.063,
+   "reorder": 0,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.01,
+   "p95": 100.019,
+   "p99": 100.02,
+   "p999": 100.02,
+   "max": 100.02,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 54408044,
+     "packets": 41662,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 6.619179,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.48931909078776165,
+   "steady_mbps": 0.524288,
+   "min_mbps": 0.0,
+   "cov": 1.7320508075688774,
+   "retrans": 9,
+   "intervals": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 1.4362705775669642,
+   "wire": {
+    "up": {
+     "bytes": 59580,
+     "packets": 430,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1317784,
+     "packets": 1546,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 744,
+    "loss_pct": 0.8,
+    "reorder": 0,
+    "dup": 0,
+    "min": 100.0,
+    "p50": 100.0,
+    "p95": 100.009,
+    "p99": 100.009,
+    "p999": 100.011,
+    "max": 100.011,
+    "jitter": 0.002
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 6.6
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "lfn1",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 200,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.8000696319999999
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 1983,
+   "loss_pct": 0.85,
+   "reorder": 0,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.0,
+   "p95": 100.019,
+   "p99": 100.019,
+   "p999": 100.019,
+   "max": 100.019,
+   "jitter": 0.005,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41236,
+   "loss_pct": 1.018,
+   "reorder": 0,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.01,
+   "p95": 100.019,
+   "p99": 100.02,
+   "p999": 100.02,
+   "max": 100.02,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 116,
+     "packets": 2,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 54408002,
+     "packets": 41661,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 9.74962,
+   "20M": 60.0
+  },
+  "down": {
+   "mbps": 0.7689299998093397,
+   "steady_mbps": 0.786432,
+   "min_mbps": 0.0,
+   "cov": 1.2909944487358056,
+   "retrans": 11,
+   "intervals": [
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    2.1,
+    0.0,
+    0.0
+   ],
+   "wire_ratio": 1.319148670543324,
+   "wire": {
+    "up": {
+     "bytes": 87648,
+     "packets": 632,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1901938,
+     "packets": 1937,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 740,
+    "loss_pct": 1.333,
+    "reorder": 0,
+    "dup": 0,
+    "min": 100.0,
+    "p50": 100.0,
+    "p95": 100.007,
+    "p99": 100.007,
+    "p999": 100.013,
+    "max": 100.013,
+    "jitter": 0.002
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 6.2
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "lfn1",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 200,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 1.000094464
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 2,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.0,
+   "p95": 100.019,
+   "p99": 100.02,
+   "p999": 317.039,
+   "max": 323.039,
+   "jitter": 0.167,
+   "wire": {
+    "up": {
+     "bytes": 133584,
+     "packets": 1392,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1164654,
+     "packets": 3490,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 438,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.013,
+   "p95": 117.529,
+   "p99": 150.1,
+   "p999": 263.113,
+   "max": 269.503,
+   "jitter": 1.489,
+   "wire": {
+    "up": {
+     "bytes": 87880,
+     "packets": 916,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 64762020,
+     "packets": 48843,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 1.6106456666666666,
+   "20M": 7.000452
+  },
+  "down": {
+   "mbps": 147.4967308989333,
+   "steady_mbps": 171.26914140075226,
+   "min_mbps": 10.485340016822141,
+   "cov": 0.3479077561338925,
+   "retrans": 0,
+   "intervals": [
+    0.0,
+    6.3,
+    48.2,
+    119.5,
+    77.6,
+    62.9,
+    281.0,
+    10.5,
+    293.8,
+    172.0,
+    148.8,
+    58.8,
+    163.6,
+    163.4,
+    170.0,
+    180.2,
+    178.4,
+    195.0,
+    94.4,
+    180.4,
+    220.0,
+    188.8,
+    184.6,
+    140.4,
+    205.6,
+    174.0,
+    136.3,
+    218.2,
+    132.2,
+    220.1
+   ],
+   "wire_ratio": 1.2138668114540137,
+   "wire": {
+    "up": {
+     "bytes": 4321394,
+     "packets": 28095,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 335709336,
+     "packets": 223243,
+     "drops": 5229
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 4,
+    "dup": 0,
+    "min": 100.0,
+    "p50": 101.18,
+    "p95": 343.119,
+    "p99": 727.585,
+    "p999": 769.744,
+    "max": 769.744,
+    "jitter": 13.92
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:56379 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 200001/204719/8509 us (min/smoothed/var) qdelay 12 jitter 5 loss 1.47% link 1.47% bw 0 KB/s pace 0 KB/s cwnd 2697476 inflight 0 open\n  tx: data 46190 parity 8198 retx 14 acks 6028 bytes 5654516 qdrop 0 tlp 5 queue 0 window 0/8192 merged 8697\n  rx: data 303247 parity 21925 retx 6343 acks 2097 bytes 460302732 fixed 1653 lost 0 dup 289 late 0 held 206633 holding 0 missing 0 reorder 0 us window 32768 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:56379 established passive mss 1460 connects 1 resets 0\n  path: rtt 200000/210486/17072 us (min/smoothed/var) qdelay 0 jitter 385 loss 1.79% link 0.62% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 304611 parity 22743 retx 6417 acks 2122 bytes 472719496 qdrop 0 tlp 0 queue 0 window 0/32768 merged 249962\n  rx: data 45757 parity 8130 retx 14 acks 5955 bytes 5601004 fixed 447 lost 0 dup 14 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 15.9
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "lfn1",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 200,
+   "loss": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 1.00009472
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 1,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.0,
+   "p95": 100.019,
+   "p99": 100.02,
+   "p999": 104.019,
+   "max": 323.02,
+   "jitter": 0.012,
+   "wire": {
+    "up": {
+     "bytes": 140190,
+     "packets": 1462,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 1298338,
+     "packets": 3892,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 423,
+   "dup": 0,
+   "min": 100.0,
+   "p50": 100.013,
+   "p95": 116.156,
+   "p99": 146.898,
+   "p999": 256.387,
+   "max": 262.616,
+   "jitter": 0.865,
+   "wire": {
+    "up": {
+     "bytes": 87568,
+     "packets": 912,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 64362810,
+     "packets": 48540,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 1.6105723333333335,
+   "20M": 7.227237
+  },
+  "down": {
+   "mbps": 140.7177640767031,
+   "steady_mbps": 155.8871216447797,
+   "min_mbps": 83.86930335588559,
+   "cov": 0.27003902363830956,
+   "retrans": 0,
+   "intervals": [
+    0.0,
+    6.3,
+    48.2,
+    115.4,
+    94.3,
+    215.9,
+    113.3,
+    130.0,
+    178.2,
+    113.3,
+    188.8,
+    83.9,
+    249.4,
+    90.2,
+    144.8,
+    142.6,
+    174.1,
+    127.8,
+    98.7,
+    232.7,
+    165.6,
+    130.1,
+    214.0,
+    148.9,
+    161.4,
+    142.7,
+    150.9,
+    205.6,
+    174.1,
+    180.3
+   ],
+   "wire_ratio": 1.2275966411198305,
+   "wire": {
+    "up": {
+     "bytes": 2274632,
+     "packets": 15188,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 323898840,
+     "packets": 215331,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 4,
+    "dup": 0,
+    "min": 100.0,
+    "p50": 100.14,
+    "p95": 163.982,
+    "p99": 203.98,
+    "p999": 363.04,
+    "max": 363.04,
+    "jitter": 12.798
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:33583 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 200005/200521/965 us (min/smoothed/var) qdelay 4 jitter 5 loss 1.24% link 1.24% bw 0 KB/s pace 0 KB/s cwnd 3280284 inflight 0 open\n  tx: data 33553 parity 6311 retx 10 acks 6165 bytes 4142996 qdrop 0 tlp 1 queue 0 window 0/16384 merged 6629\n  rx: data 294865 parity 23295 retx 3588 acks 2007 bytes 449640488 fixed 1637 lost 0 dup 1178 late 0 held 208225 holding 0 missing 0 reorder 0 us window 16384 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:33583 established passive mss 1460 connects 1 resets 0\n  path: rtt 200000/200060/42 us (min/smoothed/var) qdelay 0 jitter 44 loss 1.19% link 0.54% bw 0 KB/s pace 0 KB/s cwnd 9065916 inflight 0 open\n  tx: data 295324 parity 23580 retx 3620 acks 2019 bytes 455871104 qdrop 0 tlp 1 queue 0 window 0/32768 merged 238570\n  rx: data 33236 parity 6244 retx 10 acks 6092 bytes 4102068 fixed 326 lost 0 dup 9 late 0 held 0 holding 0 missing 0 reorder 0 us window 1024 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 15.2
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "udpqos",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_police": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.160062976
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 10998,
+   "loss_pct": 47.201,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.019,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 14363472,
+     "packets": 11000,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.33717900000000006,
+   "20M": 17.728230999999997
+  },
+  "down": {
+   "mbps": 9.576942417844277,
+   "steady_mbps": 9.000635831614648,
+   "min_mbps": 8.381885391801353,
+   "cov": 0.10595766885880202,
+   "retrans": 1359,
+   "intervals": [
+    25.1,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4
+   ],
+   "wire_ratio": 1.111703134801266,
+   "wire": {
+    "up": {
+     "bytes": 984228,
+     "packets": 7034,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 19962702,
+     "packets": 14025,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 749,
+    "loss_pct": 0.133,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.0,
+    "p95": 20.02,
+    "p99": 20.06,
+    "p999": 38.421,
+    "max": 38.421,
+    "jitter": 0.061
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "udpqos",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_police": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.160062976
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.007,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 10998,
+   "loss_pct": 47.201,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.019,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 116,
+     "packets": 2,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 14363430,
+     "packets": 10999,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.33717900000000006,
+   "20M": 17.728537333333332
+  },
+  "down": {
+   "mbps": 9.576674272412635,
+   "steady_mbps": 9.000169806996363,
+   "min_mbps": 8.38458293225715,
+   "cov": 0.10578674767046364,
+   "retrans": 1122,
+   "intervals": [
+    25.1,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4,
+    8.4,
+    10.5,
+    8.4
+   ],
+   "wire_ratio": 1.1116335235372947,
+   "wire": {
+    "up": {
+     "bytes": 979360,
+     "packets": 7016,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 19961452,
+     "packets": 14026,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.0,
+    "p95": 20.018,
+    "p99": 20.02,
+    "p999": 38.421,
+    "max": 38.421,
+    "jitter": 0.007
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 5.6
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "udpqos",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_police": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20004812800000002
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.012,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 200146,
+     "packets": 2086,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 30385470,
+     "packets": 22918,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.34109266666666666,
+   "20M": 2.1501376666666663
+  },
+  "down": {
+   "mbps": 88.70668507229868,
+   "steady_mbps": 89.91541697619827,
+   "min_mbps": 88.06629525390163,
+   "cov": 0.007749148145103368,
+   "retrans": 0,
+   "intervals": [
+    54.5,
+    90.1,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2
+   ],
+   "wire_ratio": 1.1194602779932525,
+   "wire": {
+    "up": {
+     "bytes": 10811492,
+     "packets": 69988,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 186200240,
+     "packets": 126327,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.76,
+    "p95": 29.54,
+    "p99": 31.259,
+    "p999": 31.68,
+    "max": 31.68,
+    "jitter": 1.307
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:59591 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40000/40479/833 us (min/smoothed/var) qdelay 8 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 90595 parity 5357 retx 3 acks 9506 bytes 9972924 qdrop 0 tlp 3 queue 0 window 0/1024 merged 10523\n  rx: data 194566 parity 2567 retx 1 acks 4089 bytes 280129560 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:59591 established passive mss 1460 connects 1 resets 0\n  path: rtt 40000/43427/3973 us (min/smoothed/var) qdelay 0 jitter 1794 loss 0.00% link 0.00% bw 12515 KB/s pace 12515 KB/s cwnd 1126350 inflight 0 cruise\n  tx: data 194565 parity 2567 retx 1 acks 4089 bytes 280129560 qdrop 0 tlp 1 queue 0 window 0/2048 merged 166783\n  rx: data 90598 parity 5357 retx 3 acks 9506 bytes 9972924 fixed 0 lost 0 dup 3 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.5
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "udpqos",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_police": 10
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20004812800000002
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.007,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.012,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.002,
+   "wire": {
+    "up": {
+     "bytes": 200104,
+     "packets": 2085,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 30385428,
+     "packets": 22917,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.341059,
+   "20M": 2.1481239999999997
+  },
+  "down": {
+   "mbps": 88.84637226449969,
+   "steady_mbps": 89.91523763688396,
+   "min_mbps": 88.080384,
+   "cov": 0.007708206121358206,
+   "retrans": 0,
+   "intervals": [
+    58.7,
+    90.1,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2
+   ],
+   "wire_ratio": 1.1193465526229653,
+   "wire": {
+    "up": {
+     "bytes": 10849008,
+     "packets": 70220,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 186474754,
+     "packets": 126513,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.74,
+    "p95": 29.499,
+    "p99": 31.22,
+    "p999": 31.82,
+    "max": 31.82,
+    "jitter": 1.087
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:45162 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40000/40115/180 us (min/smoothed/var) qdelay 20 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 90790 parity 5357 retx 1 acks 9511 bytes 9994228 qdrop 0 tlp 1 queue 0 window 0/1024 merged 10521\n  rx: data 194746 parity 2570 retx 1 acks 4099 bytes 280396740 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:45162 established passive mss 1460 connects 1 resets 0\n  path: rtt 40002/40140/117 us (min/smoothed/var) qdelay 0 jitter 921 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 194745 parity 2570 retx 1 acks 4099 bytes 280396740 qdrop 0 tlp 1 queue 0 window 0/2048 merged 166723\n  rx: data 90791 parity 5357 retx 1 acks 9511 bytes 9994228 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.3
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "udpblock",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_block": 1
+  },
+  "conn": {
+   "up": false
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 2.3
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "udpblock",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_block": 1
+  },
+  "conn": {
+   "up": false
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 2.3
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "udpblock",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_block": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20007168
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.005,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.012,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.002,
+   "wire": {
+    "up": {
+     "bytes": 200104,
+     "packets": 2085,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 30385428,
+     "packets": 22917,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.34109233333333333,
+   "20M": 2.149944
+  },
+  "down": {
+   "mbps": 88.84637226449969,
+   "steady_mbps": 89.82750096770378,
+   "min_mbps": 88.06981176913031,
+   "cov": 0.008617190889193197,
+   "retrans": 0,
+   "intervals": [
+    58.7,
+    90.2,
+    90.1,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.1,
+    90.2,
+    90.1,
+    90.2,
+    90.2,
+    88.1,
+    90.1,
+    90.2,
+    90.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2
+   ],
+   "wire_ratio": 1.1195676790082858,
+   "wire": {
+    "up": {
+     "bytes": 10864870,
+     "packets": 70321,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 186511592,
+     "packets": 126557,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.6,
+    "p95": 29.28,
+    "p99": 31.239,
+    "p999": 31.842,
+    "max": 31.842,
+    "jitter": 1.091
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:36854 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40000/40179/276 us (min/smoothed/var) qdelay 20 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 91025 parity 5357 retx 0 acks 9513 bytes 10018468 qdrop 0 tlp 0 queue 0 window 0/1024 merged 10527\n  rx: data 194768 parity 2574 retx 0 acks 4117 bytes 280434700 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:36854 established passive mss 1460 connects 1 resets 0\n  path: rtt 40003/40246/147 us (min/smoothed/var) qdelay 0 jitter 909 loss 0.00% link 0.00% bw 12518 KB/s pace 15647 KB/s cwnd 1126694 inflight 0 up\n  tx: data 194768 parity 2574 retx 0 acks 4117 bytes 280434700 qdrop 0 tlp 0 queue 0 window 0/2048 merged 166648\n  rx: data 91025 parity 5357 retx 0 acks 9513 bytes 10018468 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 12.5
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "udpblock",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 100,
+   "rtt": 40,
+   "udp_block": 1
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20007193599999998
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 20830,
+   "recv": 20830,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.012,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 200104,
+     "packets": 2085,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 30385428,
+     "packets": 22917,
+     "drops": 0
+    }
+   },
+   "pps": 2083
+  },
+  "fetch": {
+   "1M": 0.341059,
+   "20M": 2.1477573333333333
+  },
+  "down": {
+   "mbps": 88.8468460985195,
+   "steady_mbps": 89.82861928031495,
+   "min_mbps": 88.05572640468446,
+   "cov": 0.00871313004425613,
+   "retrans": 0,
+   "intervals": [
+    58.7,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    90.2,
+    88.1,
+    90.2
+   ],
+   "wire_ratio": 1.1193409221177961,
+   "wire": {
+    "up": {
+     "bytes": 10857458,
+     "packets": 70275,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 186473816,
+     "packets": 126518,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.64,
+    "p95": 29.38,
+    "p99": 31.141,
+    "p999": 31.82,
+    "max": 31.82,
+    "jitter": 1.065
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:54500 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40000/40115/176 us (min/smoothed/var) qdelay 18 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 90971 parity 5357 retx 2 acks 9512 bytes 10012916 qdrop 0 tlp 2 queue 0 window 0/1024 merged 10517\n  rx: data 194745 parity 2572 retx 1 acks 4098 bytes 280398200 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:54500 established passive mss 1460 connects 1 resets 0\n  path: rtt 40003/40151/134 us (min/smoothed/var) qdelay 0 jitter 907 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 194744 parity 2572 retx 1 acks 4098 bytes 280398200 qdrop 0 tlp 1 queue 0 window 0/2048 merged 166649\n  rx: data 90973 parity 5357 retx 2 acks 9512 bytes 10012916 fixed 0 lost 0 dup 2 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 13.0
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "bloat",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 40,
+   "buf_ms": 500
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.160069632
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.0,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.004,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 5433044,
+     "packets": 4162,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 0.615219,
+   "20M": 9.318437
+  },
+  "down": {
+   "mbps": 18.105000679651216,
+   "steady_mbps": 18.263132918616524,
+   "min_mbps": 2.096313585321575,
+   "cov": 0.25349541027577716,
+   "retrans": 46,
+   "intervals": [
+    14.7,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    2.1,
+    33.6,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9
+   ],
+   "wire_ratio": 1.212621092336058,
+   "wire": {
+    "up": {
+     "bytes": 2163364,
+     "packets": 15672,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 41165634,
+     "packets": 28227,
+     "drops": 46
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 375.5,
+    "p95": 510.719,
+    "p99": 518.879,
+    "p999": 519.279,
+    "max": 519.279,
+    "jitter": 0.714
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 8.2
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "bloat",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 40,
+   "buf_ms": 500
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.16006937599999999
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.0,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.004,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 5433044,
+     "packets": 4162,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 0.6152186666666667,
+   "20M": 9.318424
+  },
+  "down": {
+   "mbps": 18.105000679651216,
+   "steady_mbps": 18.262832434179774,
+   "min_mbps": 2.097152,
+   "cov": 0.25348633057356573,
+   "retrans": 46,
+   "intervals": [
+    14.7,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    2.1,
+    33.6,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9
+   ],
+   "wire_ratio": 1.2126223295351712,
+   "wire": {
+    "up": {
+     "bytes": 2164616,
+     "packets": 15682,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 41165676,
+     "packets": 28228,
+     "drops": 46
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 375.479,
+    "p95": 509.879,
+    "p99": 518.679,
+    "p999": 519.279,
+    "max": 519.279,
+    "jitter": 0.711
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 7.6
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "bloat",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 40,
+   "buf_ms": 500
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20009497599999998
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.019,
+   "jitter": 0.007,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 199858,
+     "packets": 2083,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 6128952,
+     "packets": 4625,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 0.6603186666666666,
+   "20M": 9.539630333333333
+  },
+  "down": {
+   "mbps": 17.68553265413725,
+   "steady_mbps": 17.825217348004507,
+   "min_mbps": 16.7691658645143,
+   "cov": 0.05855730746198434,
+   "retrans": 0,
+   "intervals": [
+    12.6,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8
+   ],
+   "wire_ratio": 1.1320172336261733,
+   "wire": {
+    "up": {
+     "bytes": 2432194,
+     "packets": 16483,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 37539068,
+     "packets": 27944,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.54,
+    "p95": 30.219,
+    "p99": 31.939,
+    "p999": 33.219,
+    "max": 33.219,
+    "jitter": 1.239
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:56753 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40008/40335/577 us (min/smoothed/var) qdelay 20 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 36950 parity 4264 retx 0 acks 12414 bytes 4285284 qdrop 0 tlp 0 queue 0 window 0/512 merged 8342\n  rx: data 79749 parity 615 retx 0 acks 8123 bytes 113085904 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:56753 established passive mss 1460 connects 1 resets 0\n  path: rtt 40001/40248/440 us (min/smoothed/var) qdelay 0 jitter 44 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 79749 parity 615 retx 0 acks 8123 bytes 113085904 qdrop 0 tlp 0 queue 0 window 0/512 merged 1014\n  rx: data 36950 parity 4264 retx 0 acks 12414 bytes 4285284 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 8.8
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "bloat",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 20,
+   "rtt": 40,
+   "buf_ms": 500
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.20009472
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.001,
+   "p95": 20.019,
+   "p99": 20.019,
+   "p999": 20.019,
+   "max": 20.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 192324,
+     "packets": 2004,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668330,
+     "packets": 2004,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 4160,
+   "recv": 4160,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 20.0,
+   "p50": 20.01,
+   "p95": 20.02,
+   "p99": 20.02,
+   "p999": 20.02,
+   "max": 20.02,
+   "jitter": 0.006,
+   "wire": {
+    "up": {
+     "bytes": 199858,
+     "packets": 2083,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 6128952,
+     "packets": 4625,
+     "drops": 0
+    }
+   },
+   "pps": 416
+  },
+  "fetch": {
+   "1M": 0.6603186666666666,
+   "20M": 9.536670333333333
+  },
+  "down": {
+   "mbps": 17.68546191408639,
+   "steady_mbps": 17.825748642643795,
+   "min_mbps": 16.7671560357809,
+   "cov": 0.058724488816607356,
+   "retrans": 0,
+   "intervals": [
+    12.6,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8,
+    18.9,
+    16.8
+   ],
+   "wire_ratio": 1.1327435640478323,
+   "wire": {
+    "up": {
+     "bytes": 2433224,
+     "packets": 16493,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 37563154,
+     "packets": 27958,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 20.0,
+    "p50": 20.539,
+    "p95": 30.299,
+    "p99": 32.339,
+    "p999": 33.66,
+    "max": 33.66,
+    "jitter": 1.728
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:51874 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 40008/41352/2286 us (min/smoothed/var) qdelay 20 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 36949 parity 4264 retx 0 acks 12419 bytes 4285196 qdrop 0 tlp 0 queue 0 window 0/512 merged 8342\n  rx: data 79765 parity 615 retx 0 acks 8094 bytes 113109264 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:51874 established passive mss 1460 connects 1 resets 0\n  path: rtt 40000/41102/1950 us (min/smoothed/var) qdelay 0 jitter 59 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 79765 parity 615 retx 0 acks 8094 bytes 113109264 qdrop 0 tlp 0 queue 0 window 0/512 merged 1014\n  rx: data 36949 parity 4264 retx 0 acks 12419 bytes 4285196 fixed 0 lost 0 dup 0 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 8.5
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "wan",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 50
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 264,
+     "packets": 4,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628042,
+     "packets": 2001,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 54408044,
+     "packets": 41662,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 0.408492,
+   "20M": 1.3398649999999999
+  },
+  "down": {
+   "mbps": 179.65002102263117,
+   "steady_mbps": 183.0616164635887,
+   "min_mbps": 172.01463198812627,
+   "cov": 0.0188036969866156,
+   "retrans": 89,
+   "intervals": [
+    81.7,
+    182.5,
+    184.7,
+    182.3,
+    182.5,
+    182.5,
+    184.5,
+    182.5,
+    182.5,
+    184.5,
+    182.5,
+    182.5,
+    172.0,
+    195.0,
+    182.5,
+    182.5,
+    184.7,
+    182.4,
+    182.4,
+    182.5,
+    184.7,
+    182.4,
+    182.3,
+    184.5,
+    182.5,
+    182.4,
+    184.6,
+    182.4,
+    182.5,
+    182.5
+   ],
+   "wire_ratio": 1.1079697070882477,
+   "wire": {
+    "up": {
+     "bytes": 17477394,
+     "packets": 126709,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 373225180,
+     "packets": 250480,
+     "drops": 89
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.017,
+    "p50": 58.501,
+    "p95": 73.1,
+    "p99": 74.582,
+    "p999": 74.94,
+    "max": 74.94,
+    "jitter": 0.44
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 24.2
+ },
+ {
+  "case": {
+   "variant": "udp",
+   "name": "wan",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 50
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.200029696
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 306,
+     "packets": 5,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 628084,
+     "packets": 2002,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.01,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 158,
+     "packets": 3,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 54408044,
+     "packets": 41662,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 0.408492,
+   "20M": 1.3398646666666665
+  },
+  "down": {
+   "mbps": 179.65002102263117,
+   "steady_mbps": 183.06156684094893,
+   "min_mbps": 172.01463198812627,
+   "cov": 0.01878871618173779,
+   "retrans": 89,
+   "intervals": [
+    81.7,
+    182.5,
+    184.7,
+    182.3,
+    182.5,
+    182.5,
+    184.5,
+    182.5,
+    182.5,
+    184.5,
+    182.5,
+    182.5,
+    172.0,
+    195.0,
+    182.6,
+    182.3,
+    184.5,
+    182.5,
+    182.4,
+    182.5,
+    184.7,
+    182.4,
+    182.3,
+    184.5,
+    182.5,
+    182.4,
+    184.6,
+    182.4,
+    182.5,
+    182.5
+   ],
+   "wire_ratio": 1.10796983177096,
+   "wire": {
+    "up": {
+     "bytes": 17474952,
+     "packets": 126692,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 373225222,
+     "packets": 250481,
+     "drops": 89
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.017,
+    "p50": 58.481,
+    "p95": 73.082,
+    "p99": 74.6,
+    "p999": 74.88,
+    "max": 74.88,
+    "jitter": 0.42
+   }
+  },
+  "stats": {
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 24.3
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "wan",
+   "seed": 1,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 50
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 192324,
+     "packets": 2004,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668330,
+     "packets": 2004,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.011,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 154066,
+     "packets": 1606,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 57687810,
+     "packets": 43508,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 0.40931933333333337,
+   "20M": 1.3360106666666667
+  },
+  "down": {
+   "mbps": 176.5046334180884,
+   "steady_mbps": 179.83071491430735,
+   "min_mbps": 178.2368849824938,
+   "cov": 0.0049613543230380185,
+   "retrans": 0,
+   "intervals": [
+    79.6,
+    180.4,
+    180.3,
+    178.3,
+    180.4,
+    180.3,
+    180.3,
+    178.4,
+    180.3,
+    180.4,
+    180.3,
+    180.4,
+    178.3,
+    180.4,
+    180.3,
+    180.3,
+    178.4,
+    180.3,
+    180.4,
+    180.3,
+    178.3,
+    180.4,
+    180.3,
+    180.4,
+    180.4,
+    178.3,
+    180.5,
+    180.3,
+    180.4,
+    178.2
+   ],
+   "wire_ratio": 1.120869847665919,
+   "wire": {
+    "up": {
+     "bytes": 20756386,
+     "packets": 133372,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 370959498,
+     "packets": 249437,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.0,
+    "p50": 25.36,
+    "p95": 35.76,
+    "p99": 38.02,
+    "p999": 38.52,
+    "max": 38.52,
+    "jitter": 1.302
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:33374 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50000/50107/143 us (min/smoothed/var) qdelay 19 jitter 5 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 725732 inflight 0 open\n  tx: data 153463 parity 5720 retx 5 acks 9514 bytes 16539828 qdrop 0 tlp 5 queue 0 window 0/4096 merged 11207\n  rx: data 337371 parity 2286 retx 1 acks 4954 bytes 484343680 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:33374 established passive mss 1460 connects 1 resets 0\n  path: rtt 50002/53307/3591 us (min/smoothed/var) qdelay 0 jitter 790 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 337370 parity 2286 retx 1 acks 4954 bytes 484343680 qdrop 0 tlp 1 queue 0 window 0/4096 merged 287301\n  rx: data 153468 parity 5720 retx 5 acks 9514 bytes 16539828 fixed 0 lost 0 dup 5 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 40.9
+ },
+ {
+  "case": {
+   "variant": "wg_tcp",
+   "name": "wan",
+   "seed": 2,
+   "params": {}
+  },
+  "scenario": {
+   "rate": 200,
+   "rtt": 50
+  },
+  "conn": {
+   "up": true,
+   "secs": 0.250095104
+  },
+  "rr": {
+   "sent": 2000,
+   "recv": 2000,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.019,
+   "p50": 25.019,
+   "p95": 25.019,
+   "p99": 25.019,
+   "p999": 25.019,
+   "max": 25.019,
+   "jitter": 0.0,
+   "wire": {
+    "up": {
+     "bytes": 192366,
+     "packets": 2005,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 668372,
+     "packets": 2005,
+     "drops": 0
+    }
+   }
+  },
+  "udp": {
+   "sent": 41660,
+   "recv": 41660,
+   "loss_pct": 0.0,
+   "reorder": 0,
+   "dup": 0,
+   "min": 25.0,
+   "p50": 25.011,
+   "p95": 25.02,
+   "p99": 25.02,
+   "p999": 25.021,
+   "max": 25.021,
+   "jitter": 0.001,
+   "wire": {
+    "up": {
+     "bytes": 154066,
+     "packets": 1606,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 57687810,
+     "packets": 43508,
+     "drops": 0
+    }
+   },
+   "pps": 4166
+  },
+  "fetch": {
+   "1M": 0.40931933333333337,
+   "20M": 1.3353043333333332
+  },
+  "down": {
+   "mbps": 176.5046334180884,
+   "steady_mbps": 179.83085770258594,
+   "min_mbps": 178.09406325759147,
+   "cov": 0.005113305149199745,
+   "retrans": 0,
+   "intervals": [
+    79.7,
+    180.3,
+    180.3,
+    178.3,
+    180.3,
+    180.3,
+    180.4,
+    178.2,
+    180.4,
+    180.4,
+    180.4,
+    178.3,
+    180.3,
+    180.5,
+    180.3,
+    178.4,
+    180.2,
+    180.4,
+    180.5,
+    180.2,
+    178.3,
+    180.4,
+    180.5,
+    180.4,
+    178.1,
+    180.4,
+    180.3,
+    180.4,
+    180.4,
+    178.3
+   ],
+   "wire_ratio": 1.1203244411355198,
+   "wire": {
+    "up": {
+     "bytes": 20699440,
+     "packets": 133002,
+     "drops": 0
+    },
+    "down": {
+     "bytes": 370778992,
+     "packets": 249307,
+     "drops": 0
+    }
+   },
+   "lat": {
+    "sent": 750,
+    "recv": 750,
+    "loss_pct": 0.0,
+    "reorder": 0,
+    "dup": 0,
+    "min": 25.0,
+    "p50": 25.34,
+    "p95": 35.52,
+    "p99": 37.56,
+    "p999": 38.24,
+    "max": 38.24,
+    "jitter": 1.297
+   }
+  },
+  "stats": {
+   "c": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.1.0.1:43053 -> 10.3.0.1:51820 established mss 1460 connects 1 resets 0\n  path: rtt 50002/50072/74 us (min/smoothed/var) qdelay 20 jitter 4 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 724780 inflight 0 open\n  tx: data 153026 parity 5721 retx 3 acks 9511 bytes 16495604 qdrop 0 tlp 3 queue 0 window 0/4096 merged 11205\n  rx: data 337251 parity 2273 retx 1 acks 4939 bytes 484147380 fixed 0 lost 0 dup 1 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_c": [
+    "mtu",
+    "1420"
+   ],
+   "s": "wg_tcp 0.2.0 enabled 1 kept 0/188472 KB\n10.3.0.1:51820 -> 10.1.0.1:43053 established passive mss 1460 connects 1 resets 0\n  path: rtt 50002/52357/2768 us (min/smoothed/var) qdelay 0 jitter 666 loss 0.00% link 0.00% bw 0 KB/s pace 0 KB/s cwnd 454200 inflight 0 open\n  tx: data 337250 parity 2273 retx 1 acks 4939 bytes 484147380 qdrop 0 tlp 1 queue 0 window 0/4096 merged 287163\n  rx: data 153029 parity 5721 retx 3 acks 9511 bytes 16495604 fixed 0 lost 0 dup 3 late 0 held 0 holding 0 missing 0 reorder 0 us window 512 gro 0\n",
+   "wg0_s": [
+    "mtu",
+    "1420"
+   ]
+  },
+  "wall": 36.6
+ }
+]

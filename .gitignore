@@ -1,0 +1,17 @@
+/build/
+bench/tools/owdprobe
+__pycache__/
+*.pcap
+*.ko
+*.o
+*.mod
+*.mod.c
+*.cmd
+Module.symvers
+modules.order
+
+.*.cmd
+
+/src/core/target/
+/src/core/Cargo.lock
+/src/core.S

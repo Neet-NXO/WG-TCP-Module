@@ -1,0 +1,25 @@
+# Only for `cargo test`, clippy and editors. The module itself is built by
+# build.sh, straight from rustc to assembly.
+[package]
+name = "wgt_core"
+version = "0.2.0"
+edition = "2021"
+license = "GPL-2.0"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+
+[profile.test]
+opt-level = 2
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+too_many_arguments = "allow"
+new_without_default = "allow"
+not_unsafe_ptr_arg_deref = "allow"
+len_without_is_empty = "allow"
+misnamed_getters = "allow"
+manual_checked_ops = "allow"
