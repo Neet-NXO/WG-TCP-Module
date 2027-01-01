@@ -1120,7 +1120,12 @@ static int __init wgt_init(void)
 	err = register_netdevice_notifier(&wgt_netdev_nb);
 	if (err)
 		goto err_wq;
-	err = register_pernet_subsys(&wgt_net_ops);
+	/*
+	 * "device", not "subsys": our exit has to run before the interfaces of a
+	 * dying namespace are unregistered. Flows hold routes, and up to 5.17 an
+	 * IPv6 route holds on to the loopback device, which would wait for ever.
+	 */
+	err = register_pernet_device(&wgt_net_ops);
 	if (err)
 		goto err_nb;
 	pr_info("version " WGT_VERSION " loaded\n");
@@ -1134,7 +1139,7 @@ err_wq:
 
 static void __exit wgt_exit(void)
 {
-	unregister_pernet_subsys(&wgt_net_ops);
+	unregister_pernet_device(&wgt_net_ops);
 	unregister_netdevice_notifier(&wgt_netdev_nb);
 	destroy_workqueue(wgt_wq);
 	rcu_barrier();

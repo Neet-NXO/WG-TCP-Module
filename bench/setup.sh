@@ -29,6 +29,12 @@ if [ ! -x "linux-$KVER/linux" ]; then
 		tar xf "linux-$KVER.tar.xz"
 	}
 	cd "linux-$KVER"
+	# Let the emulated links wake up every 20 us, like a network card with
+	# interrupt moderation, and not for every packet: 10 Gbit/s would take ages.
+	grep -q WGT_BENCH net/sched/sch_api.c ||
+		sed -i '/^void qdisc_watchdog_schedule_range_ns/,/^}/s|^\tif (hrtimer_is_queued(&wd->timer)) {|\texpires = roundup_u64(expires, 20000);	/* WGT_BENCH: like interrupt moderation */\n&|' \
+			net/sched/sch_api.c
+	grep -q WGT_BENCH net/sched/sch_api.c
 	make -s ARCH=um defconfig
 	./scripts/kconfig/merge_config.sh -m .config "$HERE/uml.config" >/dev/null
 	make -s ARCH=um olddefconfig

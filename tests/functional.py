@@ -565,6 +565,19 @@ def unload_under_load():
 
 
 @test
+def ipv6_namespace_goes_away():
+    """Routes that a flow holds must not keep a dying namespace's devices."""
+    n = Net(v6=True)
+    n.up()
+    n.transfer(8)
+    n.expect_tcp()
+    time.sleep(0.5)
+    for x in "crs":
+        sh(f"ip netns del {x}")
+    time.sleep(12)      # the kernel complains after 10 s
+
+
+@test
 def namespace_teardown():
     for i in range(5):
         n = Net(loss=5)
@@ -577,6 +590,26 @@ def namespace_teardown():
     time.sleep(1)
     sh("rmmod wg_tcp")
     insmod()
+
+
+def real(lines):
+    """UML does not clean the KASAN shadow of unloaded modules: loading one to
+    the same place trips over the old one's red zones while it is relocated,
+    before its own exist. Everything else counts."""
+    out, block = [], None
+    for l in lines:
+        if "=" * 40 in l:
+            if block is None:
+                block = []
+                continue
+            if not any("apply_relocate_add" in x for x in block):
+                out += block
+            block = None
+        elif block is None:
+            out.append(l)
+        else:
+            block.append(l)
+    return out + (block or [])
 
 
 def main():
@@ -597,7 +630,7 @@ def main():
             err = None
         except Exception:  # noqa
             err = traceback.format_exc()
-        kmsg = [l for l in sh("dmesg").splitlines()[mark:]
+        kmsg = [l for l in real(sh("dmesg").splitlines()[mark:])
                 if re.search(r"BUG|WARNING|Oops|KASAN|suspicious|refcount|unregister_netdevice|ODEBUG", l)]
         if kmsg:
             err = (err or "") + "kernel: " + "\n".join(kmsg[:6])

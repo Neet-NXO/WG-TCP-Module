@@ -1,23 +1,32 @@
 # SPDX-License-Identifier: GPL-2.0
-VERSION := $(shell sed -n 's/^\#define WGT_VERSION[[:space:]]*"\(.*\)"/\1/p' src/wg_tcp.h)
+VERSION := $(shell sed -n 's/^\#define WGT_VERSION[[:space:]]*"\(.*\)"/\1/p' src/shim.h)
 KDIR ?= /lib/modules/$(shell uname -r)/build
 DESTDIR ?=
 DKMSDIR := $(DESTDIR)/usr/src/wg-tcp-$(VERSION)
 
-.PHONY: all module install uninstall dkms-install dkms-uninstall autoload test bench clean
+.PHONY: all module core install uninstall dkms-install dkms-uninstall autoload test check bench clean
 
 all: module
 
 module:
 	$(MAKE) -C src KDIR=$(KDIR)
 
+# the Rust part, as assembly for the kernel build
+core:
+	$(MAKE) -C src core.S
+
 install: module
 	$(MAKE) -C src KDIR=$(KDIR) modules_install
 
 # rebuilds the module automatically whenever the kernel is updated
-dkms-install:
-	install -d $(DKMSDIR)/src
+# (from core.S, which is installed last to be newer than its sources: no rustc needed then)
+dkms-install: core
+	install -d $(DKMSDIR)/src/core/src
+	install -m 644 src/core/src/*.rs $(DKMSDIR)/src/core/src/
+	install -m 644 src/core/Cargo.toml $(DKMSDIR)/src/core/
+	install -m 755 src/core/build.sh src/core/kasm.py $(DKMSDIR)/src/core/
 	install -m 644 src/*.c src/*.h src/Makefile src/Kbuild $(DKMSDIR)/src/
+	install -m 644 src/core.S $(DKMSDIR)/src/
 	sed 's/@VERSION@/$(VERSION)/' dkms.conf.in > $(DKMSDIR)/dkms.conf
 	dkms add -m wg-tcp -v $(VERSION) || true
 	dkms install -m wg-tcp -v $(VERSION) --force
@@ -34,7 +43,11 @@ autoload:
 uninstall: dkms-uninstall
 	rm -f $(DESTDIR)/etc/modules-load.d/wg_tcp.conf
 
-test:
+# unit tests, congestion control in a simulated network, the core on a mock kernel
+check:
+	cd src/core && cargo test --offline
+
+test: check
 	bench/setup.sh
 	bench/build.sh
 	tests/run.py
@@ -46,4 +59,4 @@ bench:
 
 clean:
 	$(MAKE) -C src KDIR=$(KDIR) clean
-	rm -rf build
+	rm -rf build src/core.S src/core/target

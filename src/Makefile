@@ -13,9 +13,9 @@ core.S: $(wildcard core/src/*.rs) $(wildcard core/*.sh core/*.py)
 modules: core.S
 	$(KBUILD) modules
 
+# Keeps core.S: DKMS cleans before it builds, maybe on a machine without rustc.
 clean:
 	$(KBUILD) clean
-	rm -f core.S
 
 modules_install:
 	$(KBUILD) modules_install

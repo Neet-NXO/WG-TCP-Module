@@ -27,7 +27,7 @@ def run(names, a, work, idx):
     json.dump(dict(kdir=kdir, tc=bench.TC, module=os.path.abspath(mod), only=names, out=path + ".out",
                    probe=os.path.abspath(BENCH + "/tools/owdprobe")), open(path, "w"))
     args = ["rw", f"init={BENCH}/guest.sh", f"wgt_case={path}", f"wgt_dir={os.path.abspath(BENCH)}",
-            f"wgt_script={HERE}/functional.py", "panic=-1", "panic_on_oops=1"]
+            f"wgt_script={HERE}/functional.py", "panic=-1", "panic_on_oops=1", "kasan_multi_shot"]
     uml = [kdir + "/linux", "mem=3000M" if a.debug else "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/",
            *args, "con=null", "con0=null,fd:1", "quiet",
            *([] if "userspace_wireguard" in names else ["time-travel"] if a.debug else ["time-travel=inf-cpu"]), f"umid=wgt-test-{os.getpid()}-{idx}"]
