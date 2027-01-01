@@ -12,7 +12,7 @@ set -euo pipefail
 # 安装包含源码和已编成汇编的 Rust 部分，不需要 Rust 编译器。由 make dist 生成并填入校验值，
 # 所以从哪里下载都一样：内容不对就不会用。
 VER=0.2.0
-SHA256=a60347878ddf26b33b2156375ddbfe5ca2e56cadbfc68d011468245a4cb433a4
+SHA256=1b6a98aaf6469f9aff7ecf1c555cc390e9b296635bc35ebc377cef6605ab5e5e
 P=Neet-NXO/WG-TCP-Module
 CONF=/etc/modprobe.d/wg_tcp.conf
 LOADCONF=/etc/modules-load.d/wg_tcp.conf
