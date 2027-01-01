@@ -18,14 +18,14 @@
 //! | CRUISE  | rate = delivery rate | |
 //! | UP      | 5/4 and more | is there room? |
 //! | DOWN    | 3/4 | what does the link lose when it is not full? |
-//! | COMPETE | cubic window | somebody else fills the queue: take a fair share |
+//! | COMPETE | see `Press`, or a cubic window | somebody else fills the queue: take it, or a fair share |
 //!
 //! * Loss among DOWN packets is the link's own. It is made up for in the
 //!   sending rate, drives FEC, and is never taken for congestion.
 //! * Loss beyond that without delay is a rate limiter: stay at what it let
 //!   through. With delay and while cruising, somebody else overflowed the
-//!   buffer: switch to COMPETE, which backs off and grows like CUBIC but
-//!   disregards the link's own loss.
+//!   buffer: switch to COMPETE, which takes what it can (or, if asked to be polite,
+//!   backs off and grows like CUBIC) but disregards the link's own loss.
 //! * Delay is one-way, so congestion on the way back does not count.
 //!
 //! Rates are in KB/s (bytes per ms), times in us, bytes as on an Ethernet.
@@ -78,6 +78,8 @@ pub struct Ack {
     pub fin: Option<Rec>,
 }
 
+/// Loss of our own making we accept in order to push others aside.
+const PRESS_LOSS: u32 = 65536 * 25 / 100;
 const ROUNDS: usize = 10;
 const MIN_WIN: u32 = 15_000_000;
 const CRUISE_RTTS: u32 = 6;
@@ -237,7 +239,74 @@ impl Cubic {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Try {
+    Wait,
+    Up,
+    Down,
+}
+
+/// Taking capacity from others: send whatever there is to send, and repair what
+/// gets lost, so that the senders inside go on growing while others back off.
+/// The only question is whether less would do as well. If a bit less sent means
+/// less delivered, somebody else took it. If not, we are alone, and the rest
+/// was only queued or lost.
+struct Press {
+    /// Measure from packets on that were sent after the last change
+    mark: u32,
+    on: bool,
+    bytes: u32,
+    rx: u32,
+    tn: u32,
+    pkts: u32,
+    q_sum: u64,
+    q_n: u32,
+    /// Most packets in flight during this measurement
+    top: u32,
+    /// Window and delivery rate before the last change
+    w0: u32,
+    b0: u32,
+    tried: Try,
+    /// Size of the change, 1/65536
+    by: u32,
+    /// Window for a tolerable loss, if the last one was not
+    back: u32,
+    /// No limit
+    open: bool,
+    /// Somebody else is known to be there
+    company: bool,
+    /// Measurements until the next experiment, and how many after that one
+    wait: u32,
+    hold: u32,
+}
+
+impl Press {
+    const IDLE: Press = Press {
+        mark: 0,
+        on: false,
+        bytes: 0,
+        rx: 0,
+        tn: 0,
+        pkts: 0,
+        q_sum: 0,
+        q_n: 0,
+        top: 0,
+        w0: 0,
+        b0: 0,
+        tried: Try::Wait,
+        by: 0,
+        back: 0,
+        open: false,
+        company: false,
+        wait: 2,
+        hold: 2,
+    };
+}
+
 pub struct Cc {
+    /// Take from others what we can instead of sharing with them
+    pub aggressive: bool,
+    press: Press,
     pub srtt: u32,
     pub rttvar: u32,
     pub min_rtt: u32,
@@ -376,6 +445,8 @@ impl Cc {
     pub const fn new() -> Cc {
         const W: WinMin = WinMin { cur: 0, prev: 0, at: 0, valid: false };
         Cc {
+            aggressive: false,
+            press: Press::IDLE,
             srtt: 0,
             rttvar: 0,
             min_rtt: 0,
@@ -480,6 +551,15 @@ impl Cc {
         self.cubic.slow_start = true;
         self.cwnd = 10 * PKT;
         self.test_at = u32::MAX / 2 - 1;
+    }
+
+    /// Push others aside, or share with them?
+    pub fn set_aggressive(&mut self, v: bool, now: u32) {
+        if v != self.aggressive {
+            self.aggressive = v;
+            self.press = Press::IDLE;
+            self.cubic = Cubic::start(self.cubic.w, now);
+        }
     }
 
     pub fn bw(&self) -> u32 {
@@ -643,6 +723,20 @@ impl Cc {
         self.test_at = now.wrapping_add(self.test_iv);
         self.c_at = now;
         self.quiet = 0;
+        /* begin with an experiment: without what may be our own queue */
+        let q = self.qdelay();
+        let by = scale(q, ONE, q + self.rtt()).clamp(ONE / 8, ONE / 2);
+        self.press = Press { tried: Try::Down, by, w0: self.cubic.w, b0: self.r_bw.max(self.r_bw_prev), ..Press::IDLE };
+        if inflight < CWND_INIT / 4 && self.test_iv != 0 {
+            /* A queue, and hardly anything of ours in it: no need to ask. And
+             * no time to lose, senders inside that start now need room. */
+            self.press = Press { open: true, wait: 8, hold: 8, ..Press::IDLE };
+            if self.aggressive {
+                self.cubic.w = self.cubic.w.max(CWND_INIT / PKT);
+            }
+        } else if self.aggressive {
+            self.cubic.w = (self.cubic.w - scale(self.cubic.w, by, ONE)).max(CWND_MIN / PKT);
+        }
         self.enter(Mode::Compete, now);
     }
 
@@ -654,6 +748,116 @@ impl Cc {
         self.quiet = 0;
         self.c_at = now;
         self.enter(Mode::Compete, now);
+    }
+
+    fn press(&mut self, a: &Ack, q: u32) {
+        let (srtt, thresh, rtt, some) = (self.srtt.max(self.rtt()), self.thresh(), self.rtt(), self.thresh_loss());
+        let p = &mut self.press;
+        p.top = p.top.max(a.inflight / PKT);
+        if p.open {
+            /* more than is in use: never in the way of who sends */
+            self.cubic.w = self.cubic.w.max(2 * p.top).max(CWND_INIT / PKT);
+        }
+        if !p.on {
+            if p.mark == 0 || !before(a.fin_tn, p.mark) {
+                (p.on, p.bytes, p.rx, p.tn, p.pkts) = (true, a.bytes, a.rx_us, a.fin_tn, a.fin_pkts);
+                p.top = a.inflight / PKT;
+                (p.q_sum, p.q_n) = (0, 0);
+            }
+            return;
+        }
+        p.q_sum += q as u64;
+        p.q_n += 1;
+        let (us, n) = (a.rx_us.wrapping_sub(p.rx), a.fin_tn.wrapping_sub(p.tn));
+        let lost = scale(n.saturating_sub(a.fin_pkts.wrapping_sub(p.pkts)), ONE, n.max(1)).saturating_sub(self.link_loss);
+        /* disasters need no exact measurement */
+        let bad = lost > PRESS_LOSS && n > 4 * LOSS_WIN / 2 && us > srtt / 8;
+        if (us < srtt + srtt / 2 || n < 20) && !bad {
+            return;
+        }
+        let got = kbs(a.bytes.wrapping_sub(p.bytes), us);
+        /* now, and all along */
+        let (end, q) = (q, (p.q_sum / p.q_n as u64) as u32);
+        let waste = lost > ONE / 100 || q > thresh;
+        /* a fifth of the change in what we send is the least it must do */
+        let worth = scale(p.b0, p.by, 5 * ONE);
+        let used = p.top >= self.cubic.w / 4 * 3;
+        let mut next = Try::Wait;
+        match p.tried {
+            _ if lost > PRESS_LOSS => {
+                next = Try::Down;
+                /* with company, this is what we return to */
+                p.back = scale(p.top, ONE - lost, ONE - PRESS_LOSS / 5 * 3);
+            }
+            /* (a queue, not loss, which may be the link's) */
+            Try::Down if q.min(end) > some && got < p.b0.saturating_sub(worth) => {
+                /* We left room, and the path is as full as before: others took
+                 * it. No more of that. */
+                p.hold = (p.hold * 2).min(16);
+                (p.open, p.company, p.wait) = (p.back == 0, true, p.hold);
+                self.cubic.w = if p.open { 2 * p.w0 } else { core::mem::take(&mut p.back) };
+            }
+            Try::Down if waste => next = Try::Down,
+            Try::Down => {
+                /* the path is not full any more: nobody else is there */
+                self.cubic.w = scale(p.b0, rtt, 1000) / PKT;
+                (p.open, p.company, p.hold, p.wait, p.b0, p.back) = (false, false, 4, 4, got, 0);
+                if self.test_at != u32::MAX / 2 - 1 {
+                    self.left_at = a.now;
+                    self.bw.reset(self.round, got.max(1));
+                    self.fresh = false;
+                    self.gain_up = 320;
+                    /* the queue is gone already; somebody may have made room just now */
+                    self.enter(Mode::Up, a.now);
+                    return;
+                }
+            }
+            Try::Up if got < p.b0.saturating_add(worth) => {
+                self.cubic.w = p.w0;
+                p.hold = (p.hold * 2).min(16);
+                p.wait = p.hold;
+                if waste {
+                    next = Try::Down;
+                }
+            }
+            Try::Up => {
+                /* more helps: how much more? Larger steps while nothing is lost */
+                p.hold = 2;
+                p.by = if waste { ONE / 16 } else { (p.by * 2).min(ONE) };
+                if used {
+                    next = Try::Up;
+                }
+            }
+            Try::Wait if lost > ONE / 20 && !p.company => next = Try::Down,
+            Try::Wait if !p.open && got < p.b0 - p.b0 / 8 && used => (p.open, p.hold, p.wait) = (true, 2, 2),
+            Try::Wait if p.wait > 0 => p.wait -= 1,
+            Try::Wait if p.open && waste => next = Try::Down,
+            Try::Wait if !p.open && used => {
+                p.by = ONE / 16;
+                next = Try::Up;
+            }
+            Try::Wait => {}
+        }
+        match next {
+            Try::Up => {
+                (p.w0, p.b0) = (self.cubic.w, got);
+                self.cubic.w += scale(self.cubic.w, p.by, ONE).max(4);
+            }
+            Try::Down => {
+                /* just what gets through, or empties the queue: alone, that is as good */
+                let mine = if p.company { 0 } else { scale(q, ONE, q + rtt) };
+                (p.w0, p.b0, p.by) = (p.top, got, lost.max(mine).clamp(ONE / 8, ONE / 2));
+                p.open = false;
+                self.cubic.w = self.cubic.w.min(p.top);
+                self.cubic.w -= scale(self.cubic.w, p.by, ONE);
+            }
+            Try::Wait => {}
+        }
+        p.tried = next;
+        self.cubic.w = self.cubic.w.clamp(CWND_MIN / PKT, u32::MAX / 8 / PKT);
+        self.cubic.slow_start = false;
+        self.press.on = false;
+        self.press.mark = a.next_tn.max(1);
     }
 
     fn delay(&mut self, owd: u32, inflight: u32, now: u32) -> u32 {
@@ -741,11 +945,11 @@ impl Cc {
                 let over = sent > bw + bw / 16;
                 let more = surprising(lost, n, self.link_loss, if over { 2 } else { 0 }, self.burst);
                 /* one reaction per round trip and only to what was sent after the last one */
-                if (queued || over) && more && !before(w.tx, self.cubic.cut_at) {
+                if !self.aggressive && (queued || over) && more && !before(w.tx, self.cubic.cut_at) {
                     self.cubic.back_off(now);
                 }
                 self.quiet = if queued || (over && more) { 0 } else { self.quiet + 1 };
-                if over || queued {
+                if queued || over {
                     if p < self.link_loss {
                         avg_loss(&mut self.link_loss, p, n, LOSS_MEM);
                     }
@@ -933,7 +1137,13 @@ impl Cc {
                     self.standing = 0;
                     self.fresh = true;
                     self.bw.reset(self.round, bw);
-                    self.enter(Mode::Drain, now);
+                    if self.aggressive {
+                        /* Whose queue it is will show without slowing down to
+                         * half: that would throw the senders inside off course. */
+                        self.compete(a.inflight, false, now);
+                    } else {
+                        self.enter(Mode::Drain, now);
+                    }
                 }
             }
             Mode::Drain => {
@@ -1007,8 +1217,11 @@ impl Cc {
                 }
             }
             Mode::Compete => {
+                if self.aggressive {
+                    self.press(a, q);
+                }
                 let test = q > self.thresh_loss();
-                if !before(now, self.test_at) && (test || self.quiet > 20) && self.test_at != u32::MAX / 2 - 1 {
+                if !self.aggressive && !before(now, self.test_at) && (test || self.quiet > 20) && self.test_at != u32::MAX / 2 - 1 {
                     /* still somebody there? */
                     self.left_at = now;
                     let c = self.r_bw.max(self.r_bw_prev);
@@ -1077,7 +1290,9 @@ impl Cc {
                 return;
             }
             Mode::Compete => {
-                if !a.rec.limited && a.inflight + acked >= self.cwnd / 4 * 3 {
+                if self.aggressive {
+                    /* see press() */
+                } else if !a.rec.limited && a.inflight + acked >= self.cwnd / 4 * 3 {
                     self.cubic.grow(acked / PKT, self.quiet > 12, a.now);
                 } else {
                     /* a window that is not used must not grow, now or later */
@@ -1087,10 +1302,12 @@ impl Cc {
                 self.c_at = a.now;
                 self.cwnd = scale(self.cubic.w.saturating_mul(PKT), ONE, keep).min(u32::MAX / 4);
                 let rtt = self.srtt.max(self.rtt()) as u64;
-                let rate = self.cwnd as u64 * 1_250_000 / rtt;
+                /* evenly if we mean to overload the path: bursts would only hurt ourselves */
+                let rate = self.cwnd as u64 * if self.aggressive { 1_040_000 } else { 1_250_000 } / rtt;
                 /* room to grow, but in proportion to what gets through */
                 let bw = self.bw().max(self.r_bw) as u64 * 1000;
                 let most = bw * if self.cubic.slow_start { 2 } else { 1 } * 5 / 4 * ONE as u64 / keep as u64;
+                let most = if self.aggressive { most * 2 } else { most }; /* steps are large */
                 self.rate = rate.min(most.max(1_250 * CWND_MIN as u64 * 1000 / rtt));
                 return;
             }

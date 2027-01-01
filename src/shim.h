@@ -18,7 +18,7 @@ struct dst_entry;
 struct wgt_kflow;
 
 struct wgt_params {
-	u32 arq, ordered, fec, pace, classify, hold_ms, fastpass, auto_mtu, idle, window, gso;
+	u32 arq, ordered, fec, pace, classify, hold_ms, fastpass, auto_mtu, idle, window, gso, aggressive;
 };
 
 struct wgt_layout {

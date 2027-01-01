@@ -20,11 +20,13 @@ pub struct Path {
     pub jitter_ms: f64,
     /// Token bucket (bits per second, bucket bytes) in front, drops without queueing
     pub police: Option<(f64, f64)>,
+    /// Share with others instead of pushing them aside
+    pub polite: bool,
 }
 
 impl Path {
     pub fn new(gbit: f64, rtt_ms: f64) -> Path {
-        Path { rate: vec![(0.0, gbit * 1e9)], rtt_ms, buf_ms: rtt_ms, loss: 0.0, burst: 1.0, jitter_ms: 0.0, police: None }
+        Path { rate: vec![(0.0, gbit * 1e9)], rtt_ms, buf_ms: rtt_ms, loss: 0.0, burst: 1.0, jitter_ms: 0.0, police: None, polite: false }
     }
 }
 
@@ -34,6 +36,9 @@ pub enum Kind {
     Weir,
     /// Ordinary TCP with CUBIC
     Cubic,
+    /// BBR version 1, the essentials: rate from the best delivery in ten round
+    /// trips, probing with 5/4, never more than twice the pipe, deaf to loss
+    Bbr,
     /// Weir locked into its competing mode
     WeirC,
     /// Weir, but the application only offers this many bits per second
@@ -87,6 +92,16 @@ struct Flow {
     infl: i64,
     lost_total: u64,
     sent_total: u64,
+    /// BBR: (round, rate), round and its end, gain cycle, startup, pacing rate
+    b_bw: std::collections::VecDeque<(u32, f64)>,
+    b_round: u32,
+    b_end: u32,
+    b_at: u64,
+    b_phase: usize,
+    b_full: (f64, u32),
+    b_start: bool,
+    b_rate: f64,
+    b_acked: u32,
     /// delivered bytes per 10 ms
     got: Vec<u64>,
 }
@@ -184,9 +199,23 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
             infl: 0,
             lost_total: 0,
             sent_total: 0,
+            b_bw: Default::default(),
+            b_round: 0,
+            b_end: 0,
+            b_at: 0,
+            b_phase: 0,
+            b_full: (0.0, 0),
+            b_start: true,
+            b_rate: 0.0,
+            b_acked: 0,
             got: vec![0; slots],
         })
         .collect();
+    /* tunnels of one host share, see tx.rs */
+    let tunnels = fl.iter().filter(|f| f.kind == Kind::Weir).count();
+    for f in &mut fl {
+        f.cc.aggressive = tunnels < 2 && !path.polite;
+    }
     for f in fl.iter_mut().filter(|f| f.kind == Kind::WeirC) {
         f.cc.force_compete();
     }
@@ -217,6 +246,9 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
             }
             Ev::Rto(i) => {
                 fl[i].rto = false;
+                if fl[i].kind == Kind::Bbr && fl[i].iw == fl[i].b_acked as f64 {
+                    fl[i].b_acked = fl[i].sent;
+                }
                 try_send = Some(i);
             }
             Ev::Lost(i) => {
@@ -245,7 +277,7 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
                     f.rx_at = now;
                 }
                 f.pending += 1;
-                let every = if f.kind == Kind::Cubic { 2 } else { 64 };
+                let every = if matches!(f.kind, Kind::Cubic | Kind::Bbr) { 2 } else { 64 };
                 if f.pending == 1 && every > 2 {
                     push(&mut q, now + ((path.rtt_ms * 125_000.0) as u64).clamp(500_000, 10_000_000), Ev::Tick(i));
                 }
@@ -281,6 +313,47 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
                             f.w += ((to - f.w) / f.w * n as f64).min(n as f64 / 2.0);
                         }
                     }
+                } else if f.kind == Kind::Bbr {
+                    let rec = f.recs[tn as usize % RING];
+                    f.b_acked = rec.sent;
+                    f.cc.delivered = bytes;
+                    f.cc.dtime = us(rx_at);
+                    let dt = us(rx_at).wrapping_sub(rec.dtime) as f64;
+                    let round = (tn.wrapping_sub(f.b_end) as i32) >= 0;
+                    if round {
+                        f.b_end = f.tn;
+                        f.b_round += 1;
+                    }
+                    if rec.dtime != 0 && dt > path.rtt_ms * 500.0 {
+                        let v = bytes.wrapping_sub(rec.delivered) as f64 / dt;
+                        while f.b_bw.back().is_some_and(|b| b.1 <= v) {
+                            f.b_bw.pop_back();
+                        }
+                        f.b_bw.push_back((f.b_round, v));
+                    }
+                    while f.b_bw.front().is_some_and(|b| b.0 + 10 < f.b_round) {
+                        f.b_bw.pop_front();
+                    }
+                    let bw = f.b_bw.front().map_or(0.0, |b| b.1); /* bytes per us */
+                    if f.b_start && round && bw > 0.0 {
+                        if bw > f.b_full.0 * 1.25 {
+                            f.b_full = (bw, 0);
+                        } else {
+                            f.b_full.1 += 1;
+                            f.b_start = f.b_full.1 < 3;
+                        }
+                    }
+                    let gain = if f.b_start {
+                        2.89
+                    } else {
+                        if (now - f.b_at) as f64 > path.rtt_ms * 1e6 {
+                            f.b_at = now;
+                            f.b_phase = (f.b_phase + 1) % 8;
+                        }
+                        [1.25, 0.75, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0][f.b_phase]
+                    };
+                    f.b_rate = bw * gain;
+                    f.w = if bw > 0.0 { (bw * path.rtt_ms * 1e3 * if f.b_start { 2.89 } else { 2.0 } / PKT as f64).max(4.0) } else { f.w + n as f64 };
                 } else {
                     f.iw = (f.iw + n as f64).min(4e5);
                     f.acked_at = now;
@@ -326,6 +399,30 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
                         break;
                     }
                     f.infl += 1;
+                }
+                Kind::Bbr => {
+                    if f.b_rate > 0.0 && now < f.pace {
+                        if !f.armed {
+                            f.armed = true;
+                            push(&mut q, f.pace, Ev::Send(i));
+                        }
+                        break;
+                    }
+                    if f.sent.wrapping_sub(f.b_acked) as f64 / PKT as f64 >= f.w {
+                        /* everything in flight got lost? */
+                        if !f.rto {
+                            f.rto = true;
+                            push(&mut q, now + (path.rtt_ms * 4e6).max(2e8) as u64, Ev::Rto(i));
+                            f.iw = f.b_acked as f64;
+                        }
+                        break;
+                    }
+                    if f.b_rate > 0.0 {
+                        f.pace = f.pace.max(now.saturating_sub(1_000_000)) + (PKT as f64 * 1e3 / f.b_rate) as u64;
+                    }
+                    f.sent = f.sent.wrapping_add(PKT);
+                    f.recs[f.tn as usize % RING] =
+                        Rec { t_tx: us(now), delivered: f.cc.delivered, dtime: f.cc.dtime, atx: 0, sent: f.sent, phase: Mode::Open, limited: false };
                 }
                 _ => {
                     let inflight = f.sent.wrapping_sub(f.cc.sent_acked);
@@ -475,7 +572,7 @@ fn keeps_queues_short() {
 #[test]
 fn shares() {
     for (first, buf, least) in [(Kind::Weir, 50.0, 0.15), (Kind::Weir, 250.0, 0.15), (Kind::Cubic, 50.0, 0.2), (Kind::Cubic, 250.0, 0.12)] {
-        let p = Path { buf_ms: buf, ..Path::new(0.1, 50.0) };
+        let p = Path { buf_ms: buf, polite: true, ..Path::new(0.1, 50.0) };
         let r = run(&p, &[(first, 0.0), (Kind::Weir, 1.0)], 40.0, 1);
         let (a, b) = (r.gbit(0, 20.0, 40.0), r.gbit(1, 20.0, 40.0));
         assert!(a.min(b) / (a + b) > least && a + b > 0.09, "buffer {buf} ms: {a:.3} and {b:.3}");
@@ -486,16 +583,20 @@ fn shares() {
 /// small. Anything else would be a congestion collapse of our own making.
 #[test]
 fn never_collapses() {
+    let mut bad = Vec::new();
     for (g, rtt, bdp) in [(10.0, 20.0, 0.1), (10.0, 20.0, 0.02), (1.0, 20.0, 0.1), (0.1, 50.0, 0.1), (1.0, 50.0, 1.0)] {
         for loss in [0.0, 0.01, 0.1] {
             for kind in [Kind::Weir, Kind::WeirC] {
                 let p = Path { loss, buf_ms: rtt * bdp, ..Path::new(g, rtt) };
                 let r = run(&p, &[(kind, 0.0)], if g > 1.0 { 3.0 } else { 6.0 }, 11);
                 let extra = r.loss(0) - loss;
-                assert!(extra < 0.08, "{g}G, {rtt} ms, buffer {bdp} bdp, loss {loss}, locked {}: {extra:.3} extra", kind == Kind::WeirC);
+                if extra >= 0.08 {
+                    bad.push(format!("{g}G, {rtt} ms, buffer {bdp} bdp, loss {loss}, locked {}: {extra:.3} extra", kind == Kind::WeirC));
+                }
             }
         }
     }
+    assert!(bad.is_empty(), "{bad:#?}");
 }
 
 /// An application below capacity must never be held back, and get more at once
@@ -658,6 +759,35 @@ fn twins() {
                         .collect();
                     println!("{g}G/{rtt} buffer {bdp} bdp, share of the newcomer: {}", v.join(" "));
                 }
+            });
+        }
+    });
+}
+
+/// Our share of the link next to an ordinary download that is there first or joins.
+#[test]
+#[ignore = "prints shares against CUBIC and BBR"]
+fn rivals() {
+    std::thread::scope(|t| {
+        for (g, rtt, bdp) in [(0.2, 50.0, 1.0), (0.05, 40.0, 0.25), (0.02, 40.0, 12.0), (1.0, 20.0, 0.25), (1.0, 20.0, 1.0), (10.0, 20.0, 0.25), (10.0, 20.0, 1.0)] {
+            t.spawn(move || {
+                let p = Path { buf_ms: rtt * bdp, ..Path::new(g, rtt) };
+                let secs = if g > 1.0 { 8.0 } else { 20.0 };
+                let mut l = format!("{g:5}G {rtt} ms buffer {bdp:4} bdp:");
+                for rival in [Kind::Cubic, Kind::Bbr, Kind::Weir] {
+                    for late in [true, false] {
+                        let f = if late { [(rival, 0.0), (Kind::Weir, 1.0)] } else { [(Kind::Weir, 0.0), (rival, 1.0)] };
+                        let (r, me) = (run(&p, &f, secs, 1), late as usize);
+                        let (a, b) = (r.gbit(me, secs / 3.0, secs), r.gbit(1 - me, secs / 3.0, secs));
+                        let (q, _) = r.queue(secs / 3.0, secs);
+                        let _ = b;
+                        /* what is left for payload if repairs take what is lost, plus a fifth for not knowing which */
+                        let net = a * (1.0 - 1.2 * r.loss(me));
+                        l += &format!("  {} {:3.0}% net (lost {:4.1}%, {:3.0} ms)", if late { "late " } else { "first" }, 100.0 * net / g, 100.0 * r.loss(me), q);
+                    }
+                    l += " |";
+                }
+                println!("{l}");
             });
         }
     });

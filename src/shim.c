@@ -58,6 +58,7 @@ struct wgt_params wgt_params = {
 	.idle = 900,
 	.window = 131072,
 	.gso = 1,
+	.aggressive = 1,
 };
 #define WGT_PARAM(name, mode, desc) \
 	module_param_named(name, wgt_params.name, uint, mode); \
@@ -72,6 +73,7 @@ WGT_PARAM(fastpass, 0644, "Packets up to this size never wait for others");
 WGT_PARAM(auto_mtu, 0644, "Lower the WireGuard interface MTU when the path needs it");
 WGT_PARAM(idle, 0644, "Forget a flow after this many idle seconds");
 WGT_PARAM(window, 0444, "Maximum packets kept for repair per flow and direction");
+WGT_PARAM(aggressive, 0644, "Push competing traffic on the same link aside (0: share with it)");
 WGT_PARAM(gso, 0644, "Pass bursts to the network card as one large packet");
 
 static int wgt_p_mem_mb;

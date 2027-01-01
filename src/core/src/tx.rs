@@ -12,6 +12,7 @@ use crate::fq::Fq;
 use crate::gf::{self, Simd};
 use crate::sys::{self, param, with_simd, Dst, KBox, Mem, Net, Queue, Ring, Side, Skb, TxStats, Zero};
 use crate::util::{before, ewma};
+use core::sync::atomic::{AtomicU32, Ordering::Relaxed};
 use crate::wire::{self, write_ip, AckInfo, Coded, DataExt, IpMeta, Key, Kind, Shim, Tcp, LANES, MMAX, SHIM, TCP_HLEN};
 
 const SYNQ_MAX: u32 = 256;
@@ -81,6 +82,28 @@ struct Batch {
     meta: IpMeta,
 }
 
+/// Flows of this host that compete with something at the moment.
+static COMPETING: AtomicU32 = AtomicU32::new(0);
+
+/// This flow's part in that.
+#[derive(Default)]
+struct Competing(bool);
+
+impl Competing {
+    fn set(&mut self, v: bool) {
+        if v != self.0 {
+            self.0 = v;
+            COMPETING.fetch_add(if v { 1 } else { u32::MAX }, Relaxed);
+        }
+    }
+}
+
+impl Drop for Competing {
+    fn drop(&mut self) {
+        self.set(false);
+    }
+}
+
 /// The FEC groups being filled: one, or several that take turns.
 struct Block {
     lane: KBox<[Encoder<Skb>; LANES]>,
@@ -132,6 +155,7 @@ pub struct Tx {
     pub dst: Option<Dst>,
     timer_at: u64,
     growing: bool,
+    competing: Competing,
     mem: Mem,
     pub acks_in: u64,
     /// Time of the last credible acknowledgement, and how many were not since
@@ -202,6 +226,7 @@ impl Tx {
             dst: None,
             timer_at: 0,
             growing: false,
+            competing: Competing::default(),
             mem: Mem::default(),
             acks_in: 0,
             t_ack: 0,
@@ -227,6 +252,7 @@ impl Tx {
         (self.dn, self.una, self.tn) = (1, 1, 1);
         (self.sent, self.pace_ns, self.limited, self.unacked, self.probes) = (0, 0, 0, false, 0);
         self.cc = Cc::new();
+        self.competing.set(false);
     }
 
     pub fn clock(&mut self, ns: u64) {
@@ -898,6 +924,8 @@ impl Tx {
                 self.limited = 0;
             }
             let fin = self.tn.wrapping_sub(a.fin_tn).wrapping_sub(1) < cap && !before(a.tn_max, a.fin_tn);
+            /* our own tunnels must not fight each other: most likely they meet at our uplink */
+            self.cc.set_aggressive(param!(aggressive) != 0 && COMPETING.load(Relaxed) < 2, now);
             self.cc.on_ack(&Ack {
                 now,
                 tn: a.tn_max,
@@ -910,6 +938,7 @@ impl Tx {
                 fin_pkts: a.fin_pkts,
                 fin: fin.then(|| *self.r.rec.at(a.fin_tn)),
             });
+            self.competing.set(self.cc.mode == Mode::Compete);
             f.set_srtt(self.cc.srtt);
         }
         if a.dn_next.wrapping_sub(self.una) <= self.dn.wrapping_sub(self.una) {

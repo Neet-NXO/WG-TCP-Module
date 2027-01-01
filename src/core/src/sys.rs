@@ -48,6 +48,7 @@ pub struct RawParams {
     pub idle: AtomicU32,
     pub window: AtomicU32,
     pub gso: AtomicU32,
+    pub aggressive: AtomicU32,
 }
 
 /// One line of /proc/net/wg_tcp, formatted in C.

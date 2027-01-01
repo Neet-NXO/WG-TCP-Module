@@ -67,6 +67,7 @@ static wgt_params: RawParams = RawParams {
     idle: AtomicU32::new(900),
     window: AtomicU32::new(65536),
     gso: AtomicU32::new(1),
+    aggressive: AtomicU32::new(1),
 };
 
 #[no_mangle]
