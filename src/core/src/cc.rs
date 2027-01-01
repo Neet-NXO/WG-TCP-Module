@@ -697,6 +697,13 @@ impl Cc {
         let queued = q > self.thresh_loss();
 
         ewma(&mut self.loss, p, 4, 16);
+        /* The link cannot lose more than is lost altogether. Believe that at
+         * once: an estimate that is too high makes us send too much, which
+         * causes the very loss that seems to confirm it. */
+        if n >= 50 && excess(self.link_loss, p, ONE / 100, n, self.burst) {
+            self.link_loss = p;
+            self.fast_loss = self.fast_loss.min(p);
+        }
         match w.phase {
             Mode::Open => {
                 if n < LOSS_WIN / 2 || self.mode != Mode::Open {
@@ -783,6 +790,9 @@ impl Cc {
                 self.learn_burst(lost, n);
                 if p < self.link_loss {
                     avg_loss(&mut self.link_loss, p, n, LOSS_MEM / 2);
+                } else if !queued && excess(p, self.link_loss, ONE / 10, n, self.burst) {
+                    /* slower, and much worse than before: less capacity all of a sudden? */
+                    self.cap(rate, sent, p, now);
                 } else if !queued && (w.phase == Mode::Drain || rate < bw - bw / 8) {
                     /* slower, and less came through: below any rate limit */
                     avg_loss(&mut self.link_loss, p, n, LOSS_MEM / 2);
@@ -1087,6 +1097,8 @@ impl Cc {
             Mode::Drain => 128,
             Mode::Up => self.gain_up,
             Mode::Down => 192,
+            /* a limiter drops whatever exceeds it a bit, and each loss is a delay */
+            Mode::Cruise if self.capped && self.cap_ok => 248,
             Mode::Cruise => 256,
         };
         let bw = self.bw() as u64;
