@@ -5,6 +5,25 @@ rate: Mbit/s (both directions unless rate_up), rtt: ms, loss: % or netem model,
 buf_ms: bottleneck buffer in ms at line rate (default 1 RTT).
 """
 SCENARIOS = {
+    # == 10 Gbit/s: the reference link ==
+    # healthy: data centre, metro, country
+    "10g":       dict(rate=10000, rtt=0.5, buf_ms=2),
+    "10g20":     dict(rate=10000, rtt=20),
+    "10g50":     dict(rate=10000, rtt=50),
+    # weak
+    "10gl01":    dict(rate=10000, rtt=20, loss=0.1),
+    "10gl1":     dict(rate=10000, rtt=20, loss=1),
+    "10gl3":     dict(rate=10000, rtt=20, loss=3),
+    "10gl5":     dict(rate=10000, rtt=20, loss=5),
+    "10gl10":    dict(rate=10000, rtt=20, loss=10),
+    "10gburst":  dict(rate=10000, rtt=20, loss="gemodel 0.1% 10%"),
+    "10gjit":    dict(rate=10000, rtt=20, loss=0.5, jitter=1, jcorr=25),
+    # congested: 2 ms of buffer; rate limiter far below line rate; UDP policed
+    "10gshallow": dict(rate=10000, rtt=20, buf_ms=2),
+    "10gpolice": dict(rate=10000, rtt=20, police=2000),
+    "10gudpqos": dict(rate=10000, rtt=20, udp_police=500),
+    "10ggw1":    dict(rate=10000, rtt=20, loss=1, fwd=1),
+    # == slower access links ==
     # -- healthy paths: the module must not cost anything here
     "lan1g":     dict(rate=1000, rtt=1, buf_ms=5),
     "wan":       dict(rate=200, rtt=50),
@@ -41,4 +60,5 @@ SCENARIOS = {
     "bbr10":     dict(rate=100, rtt=50, loss=10, cc="bbr"),
     "bbr3":      dict(rate=100, rtt=50, loss=3, cc="bbr"),
 }
+TENG = [s for s in SCENARIOS if s.startswith("10g")]
 QUICK = ["wan", "loss1", "loss5", "burst", "jitter", "shallow", "bloat", "udpqos"]

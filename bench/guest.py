@@ -55,7 +55,7 @@ def topology():
         ns(n, "ip link set lo up")
         ns(n, "sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1 "
               "net.ipv6.conf.default.accept_dad=0 net.ipv6.conf.all.accept_dad=0")
-        ns(n, "sysctl -qw net.ipv4.tcp_rmem='4096 131072 33554432' net.ipv4.tcp_wmem='4096 65536 33554432' "
+        ns(n, "sysctl -qw net.ipv4.tcp_rmem='4096 131072 268435456' net.ipv4.tcp_wmem='4096 65536 268435456' "
               "net.ipv4.tcp_no_metrics_save=1")
         if sc.get("cc"):
             ns(n, f"sysctl -qw net.ipv4.tcp_congestion_control={sc['cc']}")
@@ -81,6 +81,8 @@ def topology():
         # like a real NIC/CPE queue the limit is in bytes; burst is ~2 frames or 100us
         ns(n, f"{TC} qdisc add dev {bott} root tbf rate {rate}mbit burst "
               f"{max(3100, int(rate * 1e6 / 8 / 10000))} limit {buf}")
+        # segment behind the bottleneck, so that netem loses packets and not whole TSO bursts
+        ns(n, f"ethtool -K {bott} tso off gso off", check=False)
         # the emulated direction that leaves through "em" is the peer's bottleneck direction
         d = "down" if n == "r1" else "up"
         loss = sc.get("loss_" + d, sc.get("loss"))
@@ -135,9 +137,11 @@ def wg_up():
 
 
 IP = {"c": "10.9.0.1", "s": "10.9.0.2"}
-if sc.get("fwd"):
+if case["variant"] == "raw":    # no tunnel at all: what the link gives to a plain TCP connection
+    IP = {"c": "10.1.0.1", "s": "10.3.0.1"}
+elif sc.get("fwd"):
     IP["s"] = "10.8.0.1"
-HOST = {"c": "c", "s": "o" if sc.get("fwd") else "s"}
+HOST = {"c": "c", "s": "o" if sc.get("fwd") and case["variant"] != "raw" else "s"}
 
 
 def counters():
@@ -217,7 +221,7 @@ def bulk(src, dst, secs, streams=1, port=5201):
         rx = j["end"]["sum_received"]
     except (ValueError, KeyError):
         return {"mbps": 0.0, "error": r[-300:], "lat": lat}
-    st = iv[6:] or iv
+    st = iv[min(6, len(iv) // 3):] or iv
     mean = sum(st) / len(st)
     d = "down" if src == "s" else "up"
     return {"mbps": rx["bits_per_second"] / 1e6, "steady_mbps": mean, "min_mbps": min(st),
@@ -261,12 +265,50 @@ def wl_fetch():
 def wl_conn():
     """Time from interfaces up to the first inner reply."""
     t = time.monotonic()
+    if case["variant"] == "raw":
+        return {"up": True, "secs": None}
     ns("c", "ping -c 1 -W 1 10.9.0.2", check=False)
     while time.monotonic() - t < 30:
         r = subprocess.run("ip netns exec c ping -c 1 -W 1 10.9.0.2", shell=True, stdout=subprocess.DEVNULL)
         if r.returncode == 0:
             return {"up": True, "secs": time.monotonic() - t}
     return {"up": False}
+
+
+def wl_pair():
+    """A second bulk connection joins after a third of the time: shares of the last third."""
+    a = bg(HOST["s"], "iperf3 -s -1 -p 5501"), bg(HOST["s"], "iperf3 -s -1 -p 5502")
+    time.sleep(0.2)
+    n = max(T, 6)
+    p1 = bg(HOST["c"], f"iperf3 -c {IP['s']} -p 5501 -R -J -t {n}")
+    time.sleep(n / 3)
+    p2 = bg(HOST["c"], f"iperf3 -c {IP['s']} -p 5502 -R -J -t {n * 2 / 3:.0f}")
+    r = []
+    for p in (p1, p2):
+        iv = [i["sum"]["bits_per_second"] / 1e6 for i in json.loads(p.communicate()[0])["intervals"]]
+        r.append(sum(iv[-int(n / 3):]) / int(n / 3))
+    [x.kill() for x in a]
+    return {"first": r[0], "second": r[1], "jain": sum(r) ** 2 / (2 * sum(x * x for x in r)) if sum(r) else 0}
+
+
+def wl_step():
+    """Capacity drops to a fifth for a third of the time and comes back."""
+    rate, n = sc["rate"], max(T, 9)
+    srv = bg(HOST["s"], "iperf3 -s -1 -p 5503")
+    time.sleep(0.2)
+    pr = probe("s", "c", 50, 100, n * 1000)
+    p = bg(HOST["c"], f"iperf3 -c {IP['s']} -p 5503 -R -J -t {n} -i 0.5")
+    for frac, r in ((n / 3, rate / 5), (n / 3, rate)):
+        time.sleep(frac)
+        b = max(3100, int(r * 1e6 / 8 / 10000))
+        ns("r2", f"{TC} qdisc change dev r2x root tbf rate {r}mbit burst {b} "
+                 f"limit {max(int(r * 1e6 / 8 * sc.get('buf_ms', sc['rtt']) / 1e3), 32 * 1514)}")
+    iv = [i["sum"]["bits_per_second"] / 1e6 for i in json.loads(p.communicate()[0])["intervals"]]
+    srv.kill()
+    t = len(iv) // 3
+    util = [sum(x) / len(x) for x in (iv[:t], iv[t:2 * t], iv[2 * t:])]
+    return {"before": util[0] / rate, "during": util[1] / (rate / 5), "after": util[2] / rate,
+            "intervals": [round(x) for x in iv], "lat": probe_done(pr)}
 
 
 def wl_rr():
@@ -290,7 +332,7 @@ def wl_udp():
 
 def stats():
     r = {}
-    for n in "cs":
+    for n in "cs" if case["variant"] != "raw" else "":
         for f in ("/proc/net/wg_tcp",):
             try:
                 r[n] = ns(n, f"cat {f}")
@@ -303,7 +345,7 @@ def stats():
 
 T = case.get("secs", 15)
 WL = {
-    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp, "fetch": wl_fetch, "share": wl_share,
+    "conn": wl_conn, "rr": wl_rr, "udp": wl_udp, "fetch": wl_fetch, "share": wl_share, "pair": wl_pair, "step": wl_step,
     "down": lambda: bulk("s", "c", T), "up": lambda: bulk("c", "s", T),
     "down4": lambda: bulk("s", "c", T, 4), "up4": lambda: bulk("c", "s", T, 4),
 }
@@ -311,7 +353,8 @@ WL = {
 res = {"case": {k: case[k] for k in ("variant", "name", "seed", "params")}, "scenario": sc}
 try:
     topology()
-    wg_up()
+    if case["variant"] != "raw":
+        wg_up()
     if case.get("pcap"):
         cap = bg("r1", f"tcpdump -i r1x -s 128 -w {case['pcap']} -c {case.get('pcap_n', 20000)}")
         time.sleep(0.5)

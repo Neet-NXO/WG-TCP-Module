@@ -5,13 +5,13 @@
   bench.py run -v udp -v base:fec=0,arq=0 -v full -s loss5,burst -o results/x.json
   bench.py report results/x.json [results/y.json ...]
 
-A variant is NAME[@module.ko][:param=value,...]; "udp" is plain WireGuard.
+A variant is NAME[@module.ko][:param=value,...]; "udp" is plain WireGuard, "raw" no tunnel.
 """
 import argparse, concurrent.futures as cf, json, os, signal, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from scenarios import SCENARIOS, QUICK  # noqa: E402
+from scenarios import SCENARIOS, QUICK, TENG  # noqa: E402
 
 HOME = os.environ.get("WGT_BENCH_HOME", "/opt/kbuild")
 KDIR = f"{HOME}/linux-{os.environ.get('WGT_BENCH_KVER', '6.18.71')}"
@@ -25,7 +25,7 @@ def parse_variant(v):
     head, _, p = v.partition(":")
     name, _, mod = head.partition("@")
     params = dict(kv.split("=", 1) for kv in p.split(",") if kv)
-    module = None if name == "udp" else os.path.abspath(mod or MOD)
+    module = None if name in ("udp", "raw") else os.path.abspath(mod or MOD)
     return dict(variant=name, module=module, params=params)
 
 
@@ -47,7 +47,7 @@ def run_guest(case, work, timeout, clock):
     json.dump(case, open(path, "w"))
     if os.path.exists(case["out"]):
         os.unlink(case["out"])
-    cmd = [KDIR + "/linux", "mem=1500M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/", "rw",
+    cmd = [KDIR + "/linux", f"mem={case.get('mem', 3000)}M", "root=/dev/root", "rootfstype=hostfs", "rootflags=/", "rw",
            f"init={HERE}/guest.sh", f"wgt_case={path}", f"wgt_dir={HERE}", "con=null", "con0=null,fd:1",
            "quiet", "panic=-1", "panic_on_oops=1", f"umid=wgt-{os.getpid()}-{tag}"]
     if clock is not None:
@@ -95,6 +95,8 @@ COLS = [
     ("4x Mb/s", lambda r: g(r, "down4", "mbps"), "{:.1f}"),
     ("1M s", lambda r: g(r, "fetch", "1M"), "{:.2f}"),
     ("20M s", lambda r: g(r, "fetch", "20M"), "{:.2f}"),
+    ("pair Jain", lambda r: g(r, "pair", "jain"), "{:.2f}"),
+    ("step use", lambda r: "/".join(f"{g(r, 'step', k):.2f}" for k in ("before", "during", "after")) if g(r, "step") else None, "{}"),
     ("share", lambda r: g(r, "share", "ratio"), "{:.2f}"),
     ("rr loss%", lambda r: g(r, "rr", "loss_pct"), "{:.2f}"),
     ("rr p50/p99 ms", lambda r: (g(r, "rr", "p50"), g(r, "rr", "p99")), None),
@@ -133,7 +135,7 @@ def report(results):
                     cells.append("/".join(f"{sum(x) / len(x):.0f}" for x in zip(*vals)) if vals else "–")
                 else:
                     vals = [v for v in vals if v is not None]
-                    cells.append(fmt(sum(vals) / len(vals) if vals else None, spec))
+                    cells.append(vals[0] if vals and isinstance(vals[0], str) else fmt(sum(vals) / len(vals) if vals else None, spec))
             flag = "".join(" ⚠" + r.get("error", "kernel warning")[:60].replace("\n", " ") for r in rs
                            if r.get("error") or r.get("kernel_warnings"))
             if any(g(r, "conn", "up") is False for r in rs):
@@ -147,7 +149,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("-v", "--variant", action="append", required=True)
-    r.add_argument("-s", "--scenarios", default="quick", help="comma list, 'quick' or 'all'")
+    r.add_argument("-s", "--scenarios", default="quick", help="comma list, 'quick', '10g' or 'all'")
     r.add_argument("-w", "--workloads", default="rr,udp,fetch,down,up,down4")
     r.add_argument("-n", "--seeds", type=int, default=1)
     r.add_argument("-t", "--secs", type=int, default=15)
@@ -164,7 +166,7 @@ def main():
     if a.cmd == "report":
         print(report([x for f in a.files for x in json.load(open(f))]))
         return
-    names = {"quick": QUICK, "all": list(SCENARIOS)}.get(a.scenarios) or a.scenarios.split(",")
+    names = {"quick": QUICK, "10g": TENG, "all": list(SCENARIOS)}.get(a.scenarios) or a.scenarios.split(",")
     work = a.work or tempfile.mkdtemp(prefix="wgt-bench-")
     os.makedirs(work, exist_ok=True)
     cases = [dict(parse_variant(v), name=s, scenario=SCENARIOS[s], seed=i + 1, workloads=[w for w in a.workloads.split(",") if w],
