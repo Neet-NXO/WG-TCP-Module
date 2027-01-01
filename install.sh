@@ -12,7 +12,7 @@ set -euo pipefail
 # 安装包含源码和已编成汇编的 Rust 部分，不需要 Rust 编译器。由 make dist 生成并填入校验值，
 # 所以从哪里下载都一样：内容不对就不会用。
 VER=0.2.0
-SHA256=1b6a98aaf6469f9aff7ecf1c555cc390e9b296635bc35ebc377cef6605ab5e5e
+SHA256=9c8a51a9ceb7657b607818254c25dd7dce466c20435a0b0ec71c669822bbb0e9
 P=Neet-NXO/WG-TCP-Module
 CONF=/etc/modprobe.d/wg_tcp.conf
 LOADCONF=/etc/modules-load.d/wg_tcp.conf
@@ -85,11 +85,12 @@ have_headers() { [ -e "/lib/modules/$KVER/build/Makefile" ]; }
 # 这时装上最新的内核，模块也直接为它安装，重启一次即可。
 REBOOT=
 new_kernel() {
-	local k new
-	# k 是内核的种类，例如 cloud-amd64、generic
+	local k f new
+	# 内核的种类，例如 cloud-amd64、generic。只升级同一种；XanMod 等第三方内核没有这样的包，不会被换掉
+	f=$(sed -E 's/^[0-9.]+(\+[^-]*)?-([0-9]+-)?//' <<<"$KVER")
 	k=$(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
-		sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/\1/p' | grep -v dbg | head -1) || true
-	[ -n "$k" ] || k=$(sed -E 's/^[0-9.]+(\+[^-]*)?-([0-9]+-)?//' <<<"$KVER")
+		sed -n 's/^linux-image-\([a-z][a-z0-9.-]*\) installed$/\1/p' | grep -E "^$f(-hwe.*)?$" | head -1) || true
+	k=${k:-$f}
 	apt-cache show "linux-image-$k" "linux-headers-$k" >/dev/null 2>&1 || return 0
 	say "软件源里已经没有当前内核 $KVER 的头文件，安装最新的内核和头文件"
 	apt-get install -y -q "linux-image-$k" "linux-headers-$k" >"$TMP/kernel.log" 2>&1 ||
@@ -124,6 +125,25 @@ fi
 have_headers || die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
     请手动安装对应的 linux-headers / kernel-devel 包；如果源里没有这个版本，先升级内核并重启，再运行本脚本"
 for c in make dkms curl; do command -v $c >/dev/null || die "缺少 $c"; done
+
+# 模块要用和内核同一种编译器。XanMod 等内核是用 clang 编译的
+if grep -qs '^CONFIG_CC_IS_CLANG=y' "/lib/modules/$KVER/build/.config" "/lib/modules/$KVER/build/include/config/auto.conf"; then
+	have_clang() {
+		local c
+		for c in clang ld.lld llvm-ar llvm-nm llvm-objcopy llvm-strip; do command -v $c >/dev/null || return 1; done
+	}
+	if ! have_clang; then
+		say "内核 $KVER 是用 clang 编译的，安装 clang（下载约 80 MB）"
+		if command -v apt-get >/dev/null; then
+			apt-get install -y -q --no-install-recommends clang lld llvm >/dev/null || true
+		elif command -v dnf >/dev/null; then
+			dnf install -y -q clang lld llvm || true
+		elif command -v pacman >/dev/null; then
+			pacman -S --needed --noconfirm clang lld llvm >/dev/null || true
+		fi
+		have_clang || die "没有装上 clang，请手动安装 clang、lld、llvm 三个软件包"
+	fi
+fi
 
 # ---- 取得源码 ------------------------------------------------------------------------
 
