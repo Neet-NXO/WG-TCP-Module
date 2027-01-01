@@ -32,15 +32,21 @@ Linux 内核模块：把 WireGuard 的 UDP 传输透明转换成 TCP 形态，�
 
 ## 安装
 
-两端都要装。支持内核 5.15 ～ 7.4（在 5.15、6.1、6.8、6.18、7.0 上实测运行，7.4 仅验证编译）。
+两端都要装，且版本一致（0.2 与 0.1 的线上格式不兼容）。支持内核 5.15 ～ 7.4（在 5.15、6.1、6.8、6.18、7.0 上实测运行，7.4 仅验证编译）；架构 x86-64，arm64 只验证过代码生成，没有运行过。
+
+模块用 Rust 编写，编译需要 rustc 1.88 以上；**内核不需要**开启 Rust 支持。
 
 ```bash
-apt install build-essential dkms linux-headers-$(uname -r)
+apt install build-essential dkms python3 linux-headers-$(uname -r)
+curl https://sh.rustup.rs -sSf | sh && . ~/.cargo/env
+rustup target add x86_64-unknown-none
 make dkms-install      # 内核升级后自动重编
 make autoload          # 开机自动加载
 modprobe wg_tcp
 wg-quick up wg0        # 与平时完全一样
 ```
+
+rustc 只在第一次安装时用到：Rust 部分会被编成一个汇编文件随 DKMS 保存，之后内核升级自动重编不再需要它。
 
 不用 DKMS：`make && make install`。开启 Secure Boot 的机器需要给模块签名。
 
@@ -74,15 +80,16 @@ $ cat /proc/net/wg_tcp
 
 | 参数 | 默认 | 说明 |
 |---|---|---|
-| `fec` | 1 | 0 关闭；1 按丢包率自适应；2～8 固定每组校验包数 |
+| `fec` | 1 | 0 关闭；1 按丢包率自适应；2～16 固定每组校验包数 |
 | `arq` | 1 | 丢包重传 |
 | `ordered` | 1 | 修复期间保持同一内层流的顺序 |
-| `pace` | 1 | 带宽估计、平滑发送、按流公平排队 |
+| `pace` | 1 | 拥塞控制、平滑发送、按流公平排队 |
+| `gso` | 1 | 排队的包合并成大段交给网卡切分 |
 | `classify` | 1 | 识别内层 UDP，使其不等待修复 |
 | `hold_ms` | 600 | 等待修复的最长时间 |
 | `auto_mtu` | 1 | 路径放不下时自动调低 WireGuard 接口 MTU |
 | `ports`* | – | 用户态 WireGuard（wireguard-go 等）的端口，如 `ports=51820` |
-| `window`* | 16384 | 每流每方向最多缓存的包数 |
+| `window`* | 131072 | 每流每方向最多缓存的包数（按需增长） |
 | `mem_mb`* | 内存的 1/16 | 缓存总上限 |
 
 ## 限制

@@ -34,7 +34,7 @@ command -v "$RUSTC" >/dev/null || {
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 FLAGS=(-C opt-level=2 -C codegen-units=1 -C lto=fat -C panic=abort -C overflow-checks=off
-	-C debug-assertions=off -C force-frame-pointers=yes -C jump-tables=no
+	-C debug-assertions=off -C force-frame-pointers=yes -C llvm-args=--min-jump-table-entries=1000000
 	-C relro-level=off)
 if [ $TARGET = x86_64-unknown-none ]; then
 	FLAGS+=(-C no-redzone=yes -C relocation-model=pic)

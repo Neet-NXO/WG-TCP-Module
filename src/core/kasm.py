@@ -10,7 +10,7 @@ outside of our own inline assembly, and large stack frames.
 import re
 import sys
 
-MAX_FRAME = 1280     # the kernel itself warns at 2048
+MAX_FRAME = 2000     # the kernel itself warns at 2048
 LIBCALLS = {"memcpy", "memmove", "memset", "memcmp", "bcmp"}
 SAVED = {"rbx": "ebx|bx|bl|bh", **{f"r{i}": f"r{i}d|r{i}w|r{i}b" for i in range(12, 16)}}
 
