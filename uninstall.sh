@@ -3,8 +3,10 @@
 # wg_tcp 一键卸载：停用模块，删除 DKMS 注册、源码副本和 install.sh 写的配置。
 # 不动 WireGuard 本身和它的配置，也不删除编译依赖（gcc、dkms 等）。
 #
-#   bash uninstall.sh
-#   bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/uninstall.sh)
+#   bash /usr/src/wg-tcp-*/uninstall.sh        安装时已存了一份，不需要联网
+#   海外: bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/uninstall.sh)
+#   国内: bash <(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/uninstall.sh)
+{	# 整段读完才执行：脚本自己也在要删除的目录里
 set -euo pipefail
 
 say() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -39,3 +41,5 @@ depmod -a 2>/dev/null || true
 
 say "卸载完成${LEFT:+（重启后生效）}"
 warn "另一端也要卸载：只有发起连接的一端装着模块时，新建的隧道连不上"
+exit
+}

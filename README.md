@@ -6,17 +6,37 @@ Linux 内核模块：把 WireGuard 的 UDP 传输透明转换成 TCP 形态，�
 
 ## 一键安装
 
-**两端都要装，先装服务端。** 用 root 运行：
+**两端都要装，先装服务端。** 按机器所在的网络选一条，用 root 运行。两条命令装的是同一个版本，可以一端用国内的、一端用海外的。
+
+**海外服务器**（直连 GitHub）：
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh)
-wg-quick up wg0        # 与平时完全一样
 ```
 
-脚本会装好编译依赖、编译模块、注册 DKMS（内核升级后自动重编）、设为开机加载并立即生效。没有 Rust 编译器时会临时下载一个，用完即删。重复运行就是升级或改配置。
+**国内服务器**（加速地址，全程不连 GitHub）：
+
+```bash
+bash <(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh) --cn
+```
+
+国内备用，上一条连不上时用：
+
+```bash
+bash <(curl -fsSL https://ghproxy.net/https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh) --cn
+```
+
+装完照常启动 WireGuard，例如 `wg-quick up wg0`。
+
+脚本会装好编译依赖（用系统自带的软件源）、编译模块、注册 DKMS（内核升级后自动重编）、设为开机加载并立即生效。不需要 Rust 编译器。重复运行就是升级或改配置。
+
+加速站是第三方公益服务，可能变慢或失效。安装包下载后会核对 SHA-256，但 `install.sh` 本身也来自加速站，介意的话先下载下来看过再运行。
+
+选项加在命令末尾：
 
 | 选项 | 作用 |
 |---|---|
+| `--cn` | 从国内加速站下载安装包 |
 | `--ports 51820` | 用户态 WireGuard（wireguard-go 等）的端口；内核自带的会自动识别，不用填 |
 | `--polite` | 与其他流量共用线路时礼让，不抢带宽 |
 | `--set hold_ms=300` | 设置其他[参数](#参数)，可重复 |
@@ -38,8 +58,19 @@ $ cat /proc/net/wg_tcp
 
 ### 卸载
 
+安装时已在本机存了一份卸载脚本，国内海外都一样，不需要联网：
+
 ```bash
+bash /usr/src/wg-tcp-*/uninstall.sh
+```
+
+也可以在线运行：
+
+```bash
+# 海外
 bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/uninstall.sh)
+# 国内
+bash <(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/uninstall.sh)
 ```
 
 立即停用模块并清除 DKMS 注册和配置，WireGuard 恢复为 UDP。它不动 WireGuard 本身，也不删除编译依赖。**两端都要卸载。**
@@ -52,7 +83,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/
 - 不能装在 LXC、Docker 等容器里，要装在宿主机上
 - 开启 Secure Boot 的机器需要登记 DKMS 的签名密钥（`mokutil --import /var/lib/dkms/mok.pub`）
 
-手动安装：`make dkms-install && make autoload && modprobe wg_tcp`，需要 gcc、dkms、python3、内核头文件和 rustc 1.88 以上（`rustup target add x86_64-unknown-none`）。**内核不需要**开启 Rust 支持；rustc 只在安装时用到，之后内核升级重编不再需要。
+从源码安装：`make dkms-install && make autoload && modprobe wg_tcp`，需要 gcc、dkms、python3、内核头文件和 rustc 1.88 以上（`rustup target add x86_64-unknown-none`）。**内核不需要**开启 Rust 支持；rustc 只在安装时用到，之后内核升级重编不再需要。
 
 ## 效果
 

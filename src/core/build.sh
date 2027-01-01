@@ -35,7 +35,8 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 FLAGS=(-C opt-level=2 -C codegen-units=1 -C lto=fat -C panic=abort -C overflow-checks=off
 	-C debug-assertions=off -C force-frame-pointers=yes -C llvm-args=--min-jump-table-entries=1000000
-	-C relro-level=off)
+	-C relro-level=off
+	--remap-path-prefix "$HERE=wg_tcp")	# same output wherever it is built
 if [ $TARGET = x86_64-unknown-none ]; then
 	FLAGS+=(-C no-redzone=yes -C relocation-model=pic)
 else
