@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-2.0
 VERSION := $(shell sed -n 's/^\#define WGT_VERSION[[:space:]]*"\(.*\)"/\1/p' src/shim.h)
-KDIR ?= /lib/modules/$(shell uname -r)/build
+KVER ?= $(shell uname -r)
+KDIR ?= /lib/modules/$(KVER)/build
 DESTDIR ?=
 DKMSDIR := $(DESTDIR)/usr/src/wg-tcp-$(VERSION)
 
@@ -29,7 +30,7 @@ dkms-install: core
 	install -m 644 src/core.S $(DKMSDIR)/src/
 	sed 's/@VERSION@/$(VERSION)/' dkms.conf.in > $(DKMSDIR)/dkms.conf
 	dkms add -m wg-tcp -v $(VERSION) || true
-	dkms install -m wg-tcp -v $(VERSION) --force
+	dkms install -m wg-tcp -v $(VERSION) -k $(KVER) --force
 
 dkms-uninstall:
 	dkms remove -m wg-tcp -v $(VERSION) --all || true
