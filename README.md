@@ -80,6 +80,7 @@ bash <(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/Neet-NX
 - 内核 5.15 ～ 7.4：5.15、6.1、6.8、6.12、6.18、7.0 上实际运行过，7.4 仅验证编译
 - x86-64。arm64 只验证过代码生成，没有运行过
 - 脚本在 Ubuntu 24.04 和 Debian 13 上测试过，RHEL 系和 Arch 有支持但未测试
+- 支持用 clang 编译的第三方内核，脚本会自动安装 clang。在 XanMod 6.18.8（x64v3）上测试过
 - 编译需要内核头文件，脚本会自动安装。内核太久没升级、软件源里已经没有对应头文件时（Debian、Ubuntu），脚本会自动装上最新内核，并为它装好模块，最后询问是否重启
 - 不能装在 LXC、Docker 等容器里，要装在宿主机上
 - 开启 Secure Boot 的机器需要登记 DKMS 的签名密钥（`mokutil --import /var/lib/dkms/mok.pub`）
