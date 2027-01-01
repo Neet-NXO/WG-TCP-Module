@@ -25,6 +25,9 @@ pub const MMAX: usize = 16;
 pub const NOGRP: u8 = 0xff;
 /// DATA flag: this is a retransmission.
 pub const F_RETX: u8 = 0x01;
+/// DATA flags: log2 of the distance between packets of a FEC group.
+pub const F_STRIDE: u8 = 0x30;
+pub const LANES: usize = 8;
 
 pub const TH_SYN: u8 = 0x02;
 pub const TH_RST: u8 = 0x04;
@@ -119,6 +122,10 @@ pub struct DataExt {
 }
 
 impl DataExt {
+    pub fn stride(&self) -> u8 {
+        1 << ((self.flags & F_STRIDE) >> 4)
+    }
+
     pub fn encode(&self) -> [u8; 4] {
         let p = self.prev.to_be_bytes();
         [self.flags, rtt_enc(self.rtt), p[0], p[1]]

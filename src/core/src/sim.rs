@@ -297,6 +297,7 @@ pub fn run(path: &Path, flows: &[(Kind, f64)], secs: f64, seed: u64) -> Report {
                             rx_us: us(rx_at).wrapping_add(123_456_789), /* unrelated clock */
                             rec,
                             inflight: f.sent.wrapping_sub(rec.sent),
+                            next_tn: f.tn,
                             fin_tn,
                             fin_pkts,
                             fin: Some(f.recs[fin_tn as usize % RING]),

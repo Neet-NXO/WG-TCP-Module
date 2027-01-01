@@ -365,6 +365,7 @@ impl<T> Drop for Ring<T> {
 
 unsafe impl Zero for u32 {}
 unsafe impl Zero for u64 {}
+unsafe impl Zero for (u32, u32) {}
 
 /// Bytes of packets kept for repair, all flows together.
 static MEM: AtomicI64 = AtomicI64::new(0);

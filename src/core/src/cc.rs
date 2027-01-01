@@ -68,6 +68,8 @@ pub struct Ack {
     pub rec: Rec,
     /// Bytes sent after the acknowledged packet
     pub inflight: u32,
+    /// Number the next packet will get
+    pub next_tn: u32,
     /// For loss only packets count that had their chance to arrive late: of
     /// those up to `fin_tn`, `fin_pkts` made it.
     pub fin_tn: u32,
@@ -970,8 +972,10 @@ impl Cc {
         /* delivery rate over about a round trip */
         let us = a.rx_us.wrapping_sub(r.dtime);
         let mut rate = 0;
-        if (r.dtime | r.delivered) != 0 && us >= (self.rtt() / 2).max(300) && us < 10_000_000 {
-            rate = kbs(a.bytes.wrapping_sub(r.delivered), us);
+        let got = a.bytes.wrapping_sub(r.delivered);
+        let sane = got / 4 <= self.cwnd.max(CWND_INIT);
+        if (r.dtime | r.delivered) != 0 && us >= (self.rtt() / 2).max(300) && us < 10_000_000 && sane {
+            rate = kbs(got, us);
         }
         self.r_bw = self.r_bw.max(rate);
         /* a sender that did not try proves nothing, except that this much is possible */
@@ -979,9 +983,9 @@ impl Cc {
         if rate != 0 && !self.capped && self.mode != Mode::Drain && (!r.limited || higher) {
             self.bw.add(self.round, rate);
         }
-        let round = !before(r.delivered, self.round_end);
+        let round = !before(a.tn, self.round_end);
         if round {
-            self.round_end = a.bytes;
+            self.round_end = a.next_tn;
             self.round = self.round.wrapping_add(1);
         }
 

@@ -2,10 +2,13 @@
 //! FEC groups: incremental encoder, and decoder for whatever arrives.
 //!
 //! Data packets are sent as they are, parity follows when a group is complete
-//! or its sender pauses. Buffers come from the caller through `Buf`, so that
+//! or its sender pauses. Several groups may be interleaved: the packets of one
+//! are `stride` numbers apart, so that a burst of losses hits all of them a bit
+//! and not one of them too hard. Buffers come from the caller through `Buf`, so that
 //! parity is computed right inside the packets that will carry it.
 
 use crate::gf::{self, Simd};
+use crate::sys::{KBox, Zero};
 use crate::util::before;
 use crate::wire::{Coded, KMAX, MMAX};
 
@@ -17,18 +20,14 @@ pub trait Buf: Sized {
 pub struct Encoder<B> {
     rows: [Option<B>; MMAX],
     hdr: [[u8; 4]; MMAX],
-    /// Data number of the first packet
-    base: u32,
     n: usize,
-    /// Planned size and redundancy
-    k: usize,
     m: usize,
     len: usize,
 }
 
 impl<B: Buf> Encoder<B> {
-    pub fn new() -> Self {
-        Encoder { rows: [const { None }; MMAX], hdr: [[0; 4]; MMAX], base: 0, n: 0, k: 0, m: 0, len: 0 }
+    pub const fn new() -> Self {
+        Encoder { rows: [const { None }; MMAX], hdr: [[0; 4]; MMAX], n: 0, m: 0, len: 0 }
     }
 
     pub fn len(&self) -> usize {
@@ -43,18 +42,13 @@ impl<B: Buf> Encoder<B> {
         self.n == 0
     }
 
-    pub fn full(&self) -> bool {
-        self.n >= self.k
+    /// Can a packet of this length join? An empty group takes any.
+    pub fn accepts(&mut self, len: usize) -> bool {
+        self.rows[0].as_mut().is_none_or(|b| b.bytes().len() >= len)
     }
 
-    /// Can a packet of this length join the open group?
-    pub fn fits(&mut self, len: usize) -> bool {
-        self.rows[0].as_mut().is_some_and(|b| b.bytes().len() >= len)
-    }
-
-    /// Start a group of up to `k` packets with `m` parity packets. `alloc`
-    /// returns buffers of at least `cap` bytes.
-    pub fn begin(&mut self, base: u32, k: usize, m: usize, mut alloc: impl FnMut() -> Option<B>) -> bool {
+    /// Start a group with `m` parity packets.
+    pub fn begin(&mut self, m: usize, mut alloc: impl FnMut() -> Option<B>) -> bool {
         self.reset();
         for r in self.rows.iter_mut().take(m) {
             *r = alloc();
@@ -63,8 +57,6 @@ impl<B: Buf> Encoder<B> {
                 return false;
             }
         }
-        self.base = base;
-        self.k = k.min(KMAX);
         self.m = m.min(MMAX);
         true
     }
@@ -77,7 +69,7 @@ impl<B: Buf> Encoder<B> {
             if let Some(b) = row {
                 let b = b.bytes();
                 if data.len() > self.len {
-                    b[self.len..data.len()].fill(0);
+                    b[self.len..data.len()].fill(0); /* fresh ground */
                 }
                 gf::add_row(&mut b[..data.len()], data, *c, simd);
                 gf::add_scaled(hdr, &h, *c);
@@ -88,14 +80,15 @@ impl<B: Buf> Encoder<B> {
         (self.n - 1) as u8
     }
 
-    /// Ends the group: hands out up to `m` rows as (row, base, size, header, length, buffer).
-    pub fn finish(&mut self, m: usize, mut emit: impl FnMut(u8, u32, usize, [u8; 4], usize, B)) {
-        for j in 0..self.m.min(m) {
-            if let (Some(b), true) = (self.rows[j].take(), self.n > 0) {
-                emit(j as u8, self.base, self.n, self.hdr[j], self.len, b);
-            }
-        }
-        self.reset();
+    /// Hand out a row of the finished group: header and buffer.
+    pub fn row(&mut self, j: usize) -> Option<([u8; 4], B)> {
+        let b = self.rows.get_mut(j)?.take()?;
+        (self.n > 0).then_some((self.hdr[j % MMAX], b))
+    }
+
+    /// Length of all rows
+    pub fn size(&self) -> usize {
+        self.len
     }
 
     pub fn reset(&mut self) {
@@ -109,10 +102,11 @@ impl<B: Buf> Encoder<B> {
     }
 }
 
-struct Group<B> {
-    used: bool,
+pub struct Group<B> {
     done: bool,
     base: u32,
+    /// Distance between packets, 0 until the first data packet tells
+    stride: u8,
     /// Size, 0 until the first parity packet tells
     k: u8,
     got: u128,
@@ -126,23 +120,6 @@ struct Group<B> {
 }
 
 impl<B> Group<B> {
-    const fn new() -> Self {
-        Group {
-            used: false,
-            done: false,
-            base: 0,
-            k: 0,
-            got: 0,
-            pgot: 0,
-            plen: 0,
-            len: [0; KMAX],
-            hdr: [[0; 4]; KMAX],
-            data: [const { None }; KMAX],
-            par: [const { None }; MMAX],
-            phdr: [[0; 4]; MMAX],
-        }
-    }
-
     fn clear(&mut self) {
         for d in &mut self.data {
             *d = None;
@@ -151,17 +128,25 @@ impl<B> Group<B> {
             *p = None;
         }
     }
+
+    fn renew(&mut self, base: u32) {
+        self.clear();
+        self.base = base;
+        self.done = false;
+        (self.stride, self.k, self.got, self.pgot, self.plen) = (0, 0, 0, 0, 0);
+    }
 }
 
-pub const GROUPS: usize = 24;
+pub const GROUPS: usize = 48;
+const CACHE: usize = 16;
 
 /// A group that can be solved now.
 pub struct Ready(usize);
 
-/// Zeroed memory is a valid, empty decoder.
 pub struct Decoder<B> {
-    g: [Group<B>; GROUPS],
-    last: usize,
+    g: [Option<KBox<Group<B>>>; GROUPS],
+    /// Where the group with this base was last seen
+    cache: [u8; CACHE],
 }
 
 /// Takes rebuilt packets. They are computed right in the buffer it provides.
@@ -172,90 +157,104 @@ pub trait Sink {
     fn rebuilt(&mut self, dn: u32, coded: Coded, b: Self::Out);
 }
 
-impl<B: Buf> Decoder<B> {
+impl<B: Buf> Decoder<B>
+where
+    Group<B>: Zero,
+{
     pub const fn new() -> Self {
-        Decoder { g: [const { Group::new() }; GROUPS], last: 0 }
+        Decoder { g: [const { None }; GROUPS], cache: [0; CACHE] }
     }
 
     pub fn reset(&mut self) {
         for g in &mut self.g {
-            g.clear();
-            g.used = false;
+            *g = None;
         }
     }
 
-    fn find(&mut self, base: u32) -> Option<usize> {
-        let l = self.last;
-        if self.g[l].used && self.g[l].base == base {
-            return Some(l);
-        }
-        let (mut free, mut old) = (None, l);
-        for (i, g) in self.g.iter_mut().enumerate() {
-            if !g.used {
-                free = Some(i);
-                continue;
-            }
-            if g.base == base {
-                self.last = i;
-                return Some(i);
-            }
-            /* the next group begins right behind this one: nothing is missing */
-            let n = g.got.trailing_ones();
-            if !g.done && g.got != 0 && g.got.count_ones() == n && g.base.wrapping_add(n) == base {
-                g.done = true;
-                g.clear();
-            }
-        }
-        if free.is_none() {
-            for i in 0..GROUPS {
-                if before(self.g[i].base, self.g[old].base) {
-                    old = i;
+    fn find(&mut self, base: u32) -> Option<(usize, &mut Group<B>)> {
+        let c = base as usize % CACHE;
+        let mut at = self.cache[c] as usize % GROUPS;
+        if !self.g[at].as_ref().is_some_and(|g| g.base == base) {
+            /* the group itself, else an unused place, else the oldest one */
+            let (mut free, mut old) = (None, None);
+            let mut hit = None;
+            for (i, g) in self.g.iter().enumerate() {
+                match g {
+                    None => free = Some(i),
+                    Some(g) if g.base == base => hit = Some(i),
+                    Some(g) => {
+                        /* what is far off, in whatever direction, goes first */
+                        let far = (g.base.wrapping_sub(base) as i32).unsigned_abs() > 1 << 14;
+                        let b = if far { base.wrapping_sub(1 << 15) } else { g.base };
+                        if old.is_none_or(|(_, o)| before(b, o)) {
+                            old = Some((i, b));
+                        }
+                    }
                 }
             }
-            if before(base, self.g[old].base) {
-                return None; /* older than anything we track */
-            }
+            at = match (hit, free, old) {
+                (Some(i), _, _) => i,
+                (_, Some(i), _) => {
+                    let mut g = KBox::<Group<B>>::zeroed()?;
+                    g.renew(base);
+                    self.g[i] = Some(g);
+                    i
+                }
+                (_, _, Some((i, b))) => {
+                    if before(base, b) {
+                        return None; /* older than anything we track */
+                    }
+                    self.g[i].as_mut()?.renew(base);
+                    i
+                }
+                _ => return None,
+            };
+            self.cache[c] = at as u8;
         }
-        let victim = free.unwrap_or(old);
-        let g = &mut self.g[victim];
-        g.clear();
-        g.used = true;
-        g.done = false;
-        g.base = base;
-        g.k = 0;
-        g.got = 0;
-        g.pgot = 0;
-        g.plen = 0;
-        self.last = victim;
-        Some(victim)
+        Some((at, self.g[at].as_mut()?))
     }
 
     /// A data packet that belongs to a group. `copy` provides a private copy
     /// of its `len` bytes if it is worth keeping.
-    pub fn data(&mut self, dn: u32, pos: u8, coded: Coded, len: usize, copy: impl FnOnce() -> Option<B>) -> Option<Ready> {
+    pub fn data(
+        &mut self,
+        dn: u32,
+        pos: u8,
+        stride: u8,
+        coded: Coded,
+        len: usize,
+        copy: impl FnOnce() -> Option<B>,
+    ) -> Option<Ready> {
         let p = pos as usize;
-        if p >= KMAX {
+        if p >= KMAX || stride == 0 {
             return None;
         }
-        let i = self.find(dn.wrapping_sub(p as u32))?;
-        let g = &mut self.g[i];
-        if g.done || g.got >> p & 1 != 0 {
+        let (i, g) = self.find(dn.wrapping_sub(p as u32 * stride as u32))?;
+        if g.done || g.got >> p & 1 != 0 || (g.stride != 0 && g.stride != stride) {
             return None;
         }
         g.data[p] = Some(copy()?);
+        g.stride = stride;
         g.len[p] = len as u16;
         g.hdr[p] = coded.encode();
         g.got |= 1 << p;
         g.ready().then_some(Ready(i))
     }
 
-    pub fn parity(&mut self, row: u8, base: u32, k: usize, hdr: [u8; 4], len: usize, copy: impl FnOnce() -> Option<B>) -> Option<Ready> {
+    pub fn parity(
+        &mut self,
+        row: u8,
+        base: u32,
+        k: usize,
+        hdr: [u8; 4],
+        len: usize,
+        copy: impl FnOnce() -> Option<B>,
+    ) -> Option<Ready> {
         let j = row as usize;
         if j >= MMAX || k == 0 || k > KMAX {
             return None;
         }
-        let i = self.find(base)?;
-        let g = &mut self.g[i];
+        let (i, g) = self.find(base)?;
         if g.done || g.pgot >> j & 1 != 0 || (g.k != 0 && (g.k as usize != k || g.plen as usize != len)) {
             return None;
         }
@@ -268,7 +267,9 @@ impl<B: Buf> Decoder<B> {
     }
 
     pub fn solve<S: Sink>(&mut self, r: Ready, simd: &Simd, out: &mut S) {
-        self.g[r.0 % GROUPS].solve(simd, out);
+        if let Some(g) = self.g.get_mut(r.0).and_then(Option::as_mut) {
+            g.solve(simd, out);
+        }
     }
 }
 
@@ -289,7 +290,7 @@ impl<B: Buf> Group<B> {
             self.clear();
             return false;
         }
-        self.pgot.count_ones() >= e
+        self.pgot.count_ones() >= e && (self.stride != 0 || self.k == 1)
     }
 
     fn solve<S: Sink>(&mut self, simd: &Simd, out: &mut S) {
@@ -347,7 +348,7 @@ impl<B: Buf> Group<B> {
                     }
                 }
             }
-            out.rebuilt(self.base.wrapping_add(miss[i] as u32), coded, b);
+            out.rebuilt(self.base.wrapping_add(miss[i] as u32 * self.stride as u32), coded, b);
         }
         self.clear();
     }
@@ -357,6 +358,8 @@ impl<B: Buf> Group<B> {
 mod tests {
     use super::*;
     use crate::sim::Rng;
+
+    use crate::sys::Sym;
 
     impl Buf for Vec<u8> {
         fn bytes(&mut self) -> &mut [u8] {
@@ -380,9 +383,9 @@ mod tests {
         }
     }
 
-    fn full(p: &[u8]) -> Option<Vec<u8>> {
-        let mut v = p.to_vec();
-        v.resize(CAP, 0xee);
+    fn sym(p: &[u8]) -> Option<Sym> {
+        let mut v = Sym::alloc()?;
+        v.bytes()[..p.len()].copy_from_slice(p);
         Some(v)
     }
 
@@ -391,26 +394,30 @@ mod tests {
     fn repairs_everything_it_can() {
         let mut r = Rng(9);
         let mut enc: Encoder<Vec<u8>> = Encoder::new();
-        let mut dec: Box<Decoder<Vec<u8>>> = Box::new(Decoder::new());
+        let mut dec: Box<Decoder<Sym>> = Box::new(Decoder::new());
         let (mut dn, mut rebuilt_total) = (0xffff_fff0u32, 0);
         for round in 0..400 {
             let k = 1 + (r.f() * if round % 4 == 0 { KMAX as f64 } else { 20.0 }) as usize;
             let m = 1 + (r.f() * MMAX as f64) as usize;
-            assert!(enc.begin(dn, k.min(KMAX), m, || Some(vec![0xaa; CAP])));
+            let stride = if k == 1 { 1 } else { 1 << (round % 4) };
+            assert!(enc.begin(m, || Some(vec![0xaa; CAP])));
             let mut sent: Vec<(Coded, Vec<u8>)> = Vec::new();
             for i in 0..k.min(KMAX) {
                 let len = (r.f() * 1453.0) as usize;
                 let d: Vec<u8> = (0..len).map(|_| (r.f() * 256.0) as u8).collect();
                 let c = Coded { mtype: 1 + (i % 4) as u8, len: len as u16, prev: i as u16 * 3 };
-                assert!(enc.fits(len));
+                assert!(enc.accepts(len));
                 assert_eq!(enc.add(c, &d, &Simd::NONE), i as u8);
                 sent.push((c, d));
             }
             let mut par = Vec::new();
-            enc.finish(MMAX, |row, base, size, hdr, len, b| {
-                assert_eq!((base, size), (dn, sent.len()));
-                par.push((row, hdr, len, b));
-            });
+            assert_eq!(enc.len(), sent.len());
+            for j in 0..MMAX {
+                if let Some((hdr, b)) = enc.row(j) {
+                    par.push((j as u8, hdr, enc.size(), b));
+                }
+            }
+            enc.reset();
             assert_eq!(par.len(), m);
             /* lose up to m packets of either kind, shuffle the rest */
             let mut all: Vec<usize> = (0..sent.len() + m).collect();
@@ -419,31 +426,33 @@ mod tests {
             }
             let lose = (r.f() * (m + 1) as f64) as usize;
             let (lost, arrive) = all.split_at(lose.min(all.len()));
+            /* with all data lost there is nobody to tell the stride */
+            let blind = sent.len() > 1 && (0..sent.len()).all(|i| lost.contains(&i));
             let mut out = Got::default();
             for &i in arrive {
                 if i < sent.len() {
                     let (c, d) = &sent[i];
-                    if let Some(r) = dec.data(dn.wrapping_add(i as u32), i as u8, *c, d.len(), || full(d)) {
+                    if let Some(r) = dec.data(dn.wrapping_add(i as u32 * stride), i as u8, stride as u8, *c, d.len(), || sym(d)) {
                         dec.solve(r, &Simd::NONE, &mut out);
                     }
                 } else {
                     let (row, hdr, len, b) = &par[i - sent.len()];
-                    if let Some(r) = dec.parity(*row, dn, sent.len(), *hdr, *len, || Some(b.clone())) {
+                    if let Some(r) = dec.parity(*row, dn, sent.len(), *hdr, *len, || sym(b)) {
                         dec.solve(r, &Simd::NONE, &mut out);
                     }
                 }
             }
             /* a packet may also be rebuilt before it arrives late: then it is a duplicate, not an error */
             for (d, c, b) in &out.0 {
-                let (wc, wd) = &sent[d.wrapping_sub(dn) as usize];
+                let (wc, wd) = &sent[(d.wrapping_sub(dn) / stride) as usize];
                 assert_eq!(c, wc);
                 assert_eq!(&b[..c.len as usize], &wd[..]);
             }
-            for &i in lost.iter().filter(|i| **i < sent.len()) {
-                assert!(out.0.iter().any(|o| o.0 == dn.wrapping_add(i as u32)), "round {round}: {i} not repaired");
+            for &i in lost.iter().filter(|i| **i < sent.len() && !blind) {
+                assert!(out.0.iter().any(|o| o.0 == dn.wrapping_add(i as u32 * stride)), "round {round}: {i} not repaired");
             }
             rebuilt_total += out.0.len();
-            dn = dn.wrapping_add(sent.len() as u32);
+            dn = dn.wrapping_add(sent.len() as u32 * stride);
         }
         assert!(rebuilt_total > 500);
     }
@@ -451,16 +460,16 @@ mod tests {
     #[test]
     fn garbage_is_harmless() {
         let mut r = Rng(3);
-        let mut dec: Box<Decoder<Vec<u8>>> = Box::new(Decoder::new());
+        let mut dec: Box<Decoder<Sym>> = Box::new(Decoder::new());
         for _ in 0..200_000 {
             let mut u = |n: f64| (r.f() * n) as u32;
             let (a, b, len) = (u(400.0), u(260.0), u(1453.0) as usize);
             let h = u(4e9).to_be_bytes();
             let mut out = Got::default();
             let ready = if u(2.0) == 0 {
-                dec.data(a, b as u8, Coded::decode(h), len, || Some(vec![1; CAP]))
+                dec.data(a, b as u8, 1 << (b % 4), Coded::decode(h), len, || sym(&[1; CAP]))
             } else {
-                dec.parity(b as u8 % 20, a, u(140.0) as usize, h, len, || Some(vec![2; CAP]))
+                dec.parity(b as u8 % 20, a, u(140.0) as usize, h, len, || sym(&[2; CAP]))
             };
             if let Some(r) = ready {
                 dec.solve(r, &Simd::NONE, &mut out);

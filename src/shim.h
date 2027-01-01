@@ -109,6 +109,14 @@ void k_clamp_mtu(void *wg, u32 mss);
 void k_version_mismatch(u32 theirs);
 void k_report(void *seq, const struct wgt_report *r);
 
+#ifdef CONFIG_UML
+void *wgt_memcpy(void *d, const void *s, size_t n);
+void *wgt_memmove(void *d, const void *s, size_t n);
+void *wgt_memset(void *d, int c, size_t n);
+int wgt_memcmp(const void *a, const void *b, size_t n);
+int wgt_bcmp(const void *a, const void *b, size_t n);
+#endif
+
 /* ---- core/src/entry.rs, called from C ---- */
 
 void wgt_rs_init(void);

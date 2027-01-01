@@ -460,7 +460,10 @@ impl Flow {
         tx.message(self, Kind::Hello, &h.encode(), out);
     }
 
+    /// The path or the peer wants smaller segments. Nobody has reason to ask
+    /// for less than what IPv6 guarantees.
     fn lower_mss(&self, mss: u16) {
+        let mss = mss.max(1280 - 60);
         if (mss as u32) < self.mss.load(Relaxed) {
             self.mss.store(mss as u32, Relaxed);
             self.todo(MTU);

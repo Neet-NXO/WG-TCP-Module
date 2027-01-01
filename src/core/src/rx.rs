@@ -6,7 +6,7 @@
 //! Order is kept only within an inner flow: the sender links each packet to
 //! its predecessor, and a packet waits for nothing but that one.
 
-use crate::fec::{Buf, Decoder, Sink};
+use crate::fec::{Buf, Decoder, Group, Sink};
 use crate::flow::Flow;
 use crate::sys::{param, with_simd, KBox, Mem, Queue, Ring, RxStats, Side, Skb, Sym, Zero, SYM};
 use crate::util::{before, expand24};
@@ -21,8 +21,14 @@ const BATCH_GAP: u32 = 200;
 /// other flows run so far ahead of a hole that its repair would be rejected.
 const AHEAD: u32 = 6000;
 pub const CAP_MIN: u32 = 512;
+/// Numbers that jump further than this are not believed at once: one forged
+/// segment must not make us take everything real for old. So many packets in a
+/// row that agree with each other are.
+const JUMP: u32 = 1 << 15;
+const VOTES: u32 = 8;
 /// Packets whose reordering the loss statistics can follow.
 const TRACK: u32 = 1 << 16;
+const TRAIL: u32 = 64;
 /// Room in front of a packet we make: shim's place, UDP, IP, Ethernet, and
 /// whatever a forwarding path may want. Keeps the IP header aligned.
 pub const HEADROOM: u32 = 132;
@@ -60,6 +66,7 @@ pub struct Slot {
 
 unsafe impl Zero for Slot {}
 unsafe impl Zero for Decoder<Sym> {}
+unsafe impl Zero for Group<Sym> {}
 
 #[derive(Clone, Copy, Default)]
 struct List {
@@ -105,15 +112,21 @@ struct Settle {
     bits: Ring<u64>,
     fin_tn: u32,
     fin_pkts: u32,
-    /// (time, highest number then)
+    /// (time, highest number then), to finish by
     marks: [(u32, u32); 16],
     first: usize,
     n: usize,
+    /// The same more densely, to tell how late a packet is
+    trail: Ring<(u32, u32)>,
+    at: u32,
+    /// Greatest delay within this and the previous second
+    late: [u32; 2],
+    t_late: u32,
 }
 
 impl Settle {
     fn new() -> Option<Settle> {
-        Some(Settle { bits: Ring::new(TRACK / 64, false)?, fin_tn: 0, fin_pkts: 0, marks: [(0, 0); 16], first: 0, n: 0 })
+        Some(Settle { bits: Ring::new(TRACK / 64, false)?, fin_tn: 0, fin_pkts: 0, marks: [(0, 0); 16], first: 0, n: 0, trail: Ring::new(TRAIL, false)?, at: 0, late: [0; 2], t_late: 0 })
     }
 
     fn reset(&mut self) {
@@ -121,6 +134,41 @@ impl Settle {
             *self.bits.at_mut(i) = 0;
         }
         (self.fin_tn, self.fin_pkts, self.n) = (0, 0, 0);
+        self.late = [0; 2];
+        for i in 0..TRAIL {
+            *self.trail.at_mut(i) = (0, 0);
+        }
+    }
+
+    /// A new highest number.
+    fn leads(&mut self, tn: u32, now: u32, step: u32) {
+        if now.wrapping_sub(self.trail.at(self.at).0) >= step {
+            self.at = self.at.wrapping_add(1);
+            *self.trail.at_mut(self.at) = (now, tn);
+        }
+    }
+
+    /// Packet `tn` comes after higher numbers. Remember how long after.
+    fn trails(&mut self, tn: u32, now: u32) {
+        let mut t = now;
+        for i in 0..TRAIL {
+            let (at, top) = *self.trail.at(self.at.wrapping_sub(i));
+            if at == 0 || before(top, tn) {
+                break;
+            }
+            t = at;
+        }
+        self.late[0] = self.late[0].max(now.wrapping_sub(t));
+    }
+
+    /// Time by which packets may be overtaken, us
+    fn lateness(&mut self, now: u32) -> u32 {
+        if now.wrapping_sub(self.t_late) > 1_000_000 {
+            self.late = [0, self.late[0]];
+            self.t_late = now;
+        }
+        let l = self.late[0].max(self.late[1]);
+        l + l / 4
     }
 
     fn got(&mut self, tn: u32) {
@@ -178,13 +226,6 @@ enum Verdict {
     Taken,
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Src {
-    Wire,
-    Retx,
-    Fec,
-}
-
 /// Outcome for the segment that is being processed.
 pub enum Pass {
     Inline(Skb),
@@ -216,6 +257,9 @@ pub struct Rx {
     in_round: u32,
     /// Observed reordering, us
     reo: u32,
+    /// Last implausible (tn, dn), and how many agreed
+    odd: (u32, u32),
+    votes: u32,
     /// Round trip time as told by the peer
     rtt: u32,
     ready: Queue,
@@ -312,6 +356,8 @@ impl Rx {
             t_round: 0,
             in_round: 0,
             reo: 0,
+            odd: (0, 0),
+            votes: 0,
             rtt: 0,
             ready: Queue::new(),
             draining: false,
@@ -346,7 +392,7 @@ impl Rx {
         }
         (self.tn_max, self.bytes, self.next, self.high, self.edge) = (0, 0, 1, 1, 1);
         (self.fresh, self.asked, self.nheld) = (List::default(), List::default(), 0);
-        (self.ack_pending, self.reo, self.rtt, self.fec_on, self.fec_lag) = (0, 0, 0, false, 5000);
+        (self.ack_pending, self.reo, self.rtt, self.fec_on, self.fec_lag, self.votes) = (0, 0, 0, false, 5000, 0);
     }
 
     pub fn clock(&mut self, ns: u64) {
@@ -463,8 +509,7 @@ impl Rx {
     }
 
     /// Classify an arrived or rebuilt packet.
-    fn insert(&mut self, f: &Flow, dn: u32, skb: Skb, prev: u16, src: Src) -> Verdict {
-        let now = self.us;
+    fn insert(&mut self, f: &Flow, dn: u32, skb: Skb, prev: u16) -> Verdict {
         if before(dn, self.next) {
             if self.high.wrapping_sub(dn) < self.slot.cap() && self.slot.at(dn).st == St::GaveUp {
                 /* too late for order, still useful */
@@ -479,8 +524,7 @@ impl Rx {
         if dn.wrapping_sub(self.next) >= cap {
             self.skip_to(dn.wrapping_sub(cap - 1));
             if dn.wrapping_sub(self.next) >= cap {
-                /* a long outage: start over from here */
-                (self.next, self.high, self.edge) = (dn, dn, dn);
+                self.restart_at(dn);
             }
         }
         if dn.wrapping_sub(self.next) > cap / 2 && cap < param!(window) && !self.growing {
@@ -500,16 +544,6 @@ impl Rx {
                 return Verdict::Taken;
             }
             self.unmiss(dn);
-            if src == Src::Wire {
-                /* merely reordered: learn to be patient */
-                let late = now.wrapping_sub(self.slot.at(dn).t_miss);
-                let late = late + late / 4;
-                if late > self.reo {
-                    self.reo = late.min(self.rtt_us(f) / 2);
-                } else {
-                    self.reo -= (self.reo - late) / 32;
-                }
-            }
         }
         let pred = dn.wrapping_sub(prev as u32);
         let wait = prev != 0 && !before(pred, self.next) && (self.missing(pred) || self.slot.at(pred).st == St::Held);
@@ -562,8 +596,8 @@ impl Rx {
         };
         let ready = match h.kind {
             Kind::Data(t) => {
-                let c = Coded { mtype: t, len: len as u16, prev: DataExt::decode(h.c).prev };
-                dec.data(h.dn, h.a, c, len, copy)
+                let x = DataExt::decode(h.c);
+                dec.data(h.dn, h.a, x.stride(), Coded { mtype: t, len: len as u16, prev: x.prev }, len, copy)
             }
             Kind::Parity(row) => dec.parity(row, h.dn, h.a as usize + 1, h.c, len, copy),
             _ => None,
@@ -589,10 +623,15 @@ impl Rx {
                 }
             }
             self.st.fixed += 1;
-            if let Verdict::Deliver(s) = self.insert(f, dn, s, prev, Src::Fec) {
+            if let Verdict::Deliver(s) = self.insert(f, dn, s, prev) {
                 self.ready.push(s);
             }
         }
+    }
+
+    fn learn(&mut self, f: &Flow) {
+        self.reo = self.settle.lateness(self.us).min(self.rtt_us(f) / 2);
+        self.settle.tick(self.us, self.tn_max, self.reo);
     }
 
     /* ---- feedback --------------------------------------------------------------------- */
@@ -680,7 +719,7 @@ impl Rx {
             if n == 0 && !force {
                 return;
             }
-            self.settle.tick(self.us, self.tn_max, self.reo);
+            self.learn(f);
             let a = AckInfo {
                 tn_max: self.tn_max,
                 rx_us: self.t_tn_max,
@@ -738,7 +777,7 @@ impl Rx {
         if !f.established() {
             return;
         }
-        self.settle.tick(self.us, self.tn_max, self.reo);
+        self.learn(f);
         let due = self.ack_pending > 0 && self.us.wrapping_sub(self.t_ack) + 100 >= self.ack_tick(f);
         if due || self.fresh.n + self.asked.n > 0 {
             self.ack(f, due, out);
@@ -746,13 +785,52 @@ impl Rx {
         self.advance();
     }
 
+    /// Does a packet fit to what we have seen? If not, but others say the same,
+    /// believe it and start over from there: that is what a long outage looks
+    /// like. `new`: sent for the first time.
+    fn plausible(&mut self, tn: u32, dn: u32, new: bool) -> bool {
+        let ahead = before(self.high, dn) && dn.wrapping_sub(self.high) > JUMP;
+        let behind = new && before(dn, self.next) && self.high.wrapping_sub(dn) >= self.slot.cap();
+        let off = (tn.wrapping_sub(self.tn_max) as i32).unsigned_abs() > JUMP;
+        if !ahead && !behind && !off {
+            self.votes = 0;
+            return true;
+        }
+        let near = |a: u32, b: u32| (a.wrapping_sub(b) as i32).unsigned_abs() < 1024;
+        self.votes = if near(tn, self.odd.0) && near(dn, self.odd.1) { self.votes + 1 } else { 1 };
+        self.odd = (tn, dn);
+        if self.votes < VOTES {
+            return false;
+        }
+        self.votes = 0;
+        if off {
+            self.settle.reset();
+            (self.settle.fin_tn, self.tn_max) = (tn, tn);
+        }
+        if ahead || behind {
+            self.restart_at(dn);
+        }
+        true
+    }
+
+    /// Give up everything that is missing, expect `dn` next.
+    fn restart_at(&mut self, dn: u32) {
+        self.skip_to(self.high);
+        for i in 0..self.slot.cap() {
+            self.slot.at_mut(i).st = St::Free;
+        }
+        (self.next, self.high, self.edge) = (dn, dn, dn);
+    }
+
     fn count(&mut self, f: &Flow, tn: u32, wire_len: u32) {
-        let tn = expand24(self.tn_max, tn);
         self.bytes = self.bytes.wrapping_add(wire_len);
         self.settle.got(tn);
         if before(self.tn_max, tn) {
             self.tn_max = tn;
             self.t_tn_max = self.us;
+            self.settle.leads(tn, self.us, (self.reo / 32).max(20));
+        } else {
+            self.settle.trails(tn, self.us);
         }
         if self.ack_pending == 0 {
             self.t_ack = self.us;
@@ -789,15 +867,21 @@ impl Rx {
         match h.kind {
             Kind::Data(mtype) => {
                 let x = DataExt::decode(h.c);
-                self.count(f, h.tn, f.key.wire_len(plen));
-                if x.rtt != 0 {
-                    self.rtt = x.rtt;
-                }
+                let retx = x.flags & wire::F_RETX != 0;
+                let tn = expand24(self.tn_max, h.tn);
                 h.dn = expand24(self.high, h.dn);
                 self.st.data += 1;
-                let retx = x.flags & wire::F_RETX != 0;
                 self.st.retx += retx as u64;
-                if h.a != wire::NOGRP {
+                let fits = self.plausible(tn, h.dn, !retx);
+                if fits {
+                    self.count(f, tn, f.key.wire_len(plen));
+                }
+                if x.rtt != 0 {
+                    self.rtt = x.rtt.min(10_000_000);
+                }
+                if !fits {
+                    /* WireGuard can tell whether it is genuine */
+                } else if h.a != wire::NOGRP {
                     self.fec_on = true;
                     self.t_fec = self.us;
                     self.decode(f, &h, &s, body);
@@ -807,8 +891,8 @@ impl Rx {
                 s.pull(body);
                 if udp_headers(&mut s, &f.key, meta, mtype) {
                     s.finish_rx(f.key.v4(), !may_pass);
-                    let src = if retx { Src::Retx } else { Src::Wire };
-                    match self.insert(f, h.dn, s, x.prev, src) {
+                    let v = if fits { self.insert(f, h.dn, s, x.prev) } else { Verdict::Deliver(s) };
+                    match v {
                         Verdict::Deliver(s) if may_pass => pass = Pass::Inline(s),
                         Verdict::Deliver(s) => self.ready.push(s),
                         Verdict::Taken => {}
@@ -816,10 +900,13 @@ impl Rx {
                 }
             }
             Kind::Parity(_) => {
-                self.count(f, h.tn, f.key.wire_len(plen));
+                let tn = expand24(self.tn_max, h.tn);
                 self.st.parity += 1;
                 h.dn = expand24(self.high, h.dn);
-                self.decode(f, &h, &s, body);
+                if self.plausible(tn, h.dn, false) {
+                    self.count(f, tn, f.key.wire_len(plen));
+                    self.decode(f, &h, &s, body);
+                }
             }
             Kind::Fwd => {
                 let mut b = [0u8; 4];

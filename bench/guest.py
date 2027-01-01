@@ -185,7 +185,7 @@ class Trace:
         while not self.stop:
             s = ns(HOST[n], f"ss -tinHO sport = :{port}", check=False)
             m = max(s.splitlines(), key=lambda x: int((re.search(r"bytes_sent:(\d+)", x) or [0, 0])[1])) if s else ""
-            f = {k: v for k, v in re.findall(r"(cwnd|ssthresh|rtt|unacked|sacked|retrans|reordering|rwnd_limited|notsent):(\S+)", m)}
+            f = {k: v for k, v in re.findall(r"(?<![a-z_])(cwnd|ssthresh|rtt|minrtt|delivered|unacked|sacked|retrans|reordering|rwnd_limited|notsent):(\S+)", m)}
             p = ns(n, "cat /proc/net/wg_tcp", check=False)
             q = {k: v for k, v in re.findall(r"(rtt|qdelay|jitter|loss|link|bw|pace|cwnd|inflight|queue|window|missing|holding|parity|retx|qdrop) ([\d./]+)", p.split("  rx:")[0])}
             md = re.search(r"inflight \d+ (.+)", p)

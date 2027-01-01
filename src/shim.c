@@ -373,6 +373,34 @@ void k_table_unlock(void)
 	spin_unlock_bh(&wgt_table_lock);
 }
 
+#ifdef CONFIG_UML
+/* C code is compiled for a large distance to the kernel here, Rust's calls are not */
+void *wgt_memcpy(void *d, const void *s, size_t n)
+{
+	return memcpy(d, s, n);
+}
+
+void *wgt_memmove(void *d, const void *s, size_t n)
+{
+	return memmove(d, s, n);
+}
+
+void *wgt_memset(void *d, int c, size_t n)
+{
+	return memset(d, c, n);
+}
+
+int wgt_memcmp(const void *a, const void *b, size_t n)
+{
+	return memcmp(a, b, n);
+}
+
+int wgt_bcmp(const void *a, const void *b, size_t n)
+{
+	return memcmp(a, b, n);
+}
+#endif
+
 /* ---- packets --------------------------------------------------------------------- */
 
 void k_skb_free(struct sk_buff *skb)

@@ -12,23 +12,24 @@ use crate::fq::Fq;
 use crate::gf::{self, Simd};
 use crate::sys::{self, param, with_simd, Dst, KBox, Mem, Net, Queue, Ring, Side, Skb, TxStats, Zero};
 use crate::util::before;
-use crate::wire::{self, write_ip, AckInfo, Coded, DataExt, IpMeta, Key, Kind, Shim, Tcp, SHIM, TCP_HLEN};
+use crate::wire::{self, write_ip, AckInfo, Coded, DataExt, IpMeta, Key, Kind, Shim, Tcp, LANES, MMAX, SHIM, TCP_HLEN};
 
 const SYNQ_MAX: u32 = 256;
 pub const CAP_MIN: u32 = 512;
 const CHAINS: u32 = 1024;
 
-/// Accepted odds, in 1/2^32, that a FEC group loses more than its parity
-/// covers and needs a retransmission. Parity costs nothing while the link has
-/// room, so be generous then; on a full link it competes with the data.
+/// Accepted odds, in 1/2^32, that a FEC group within a round trip loses more
+/// than its parity covers, which makes everybody wait for a retransmission.
+/// Parity costs nothing while the link has room, so be generous then; on a full
+/// link it competes with the data.
 const MISS_IDLE: u64 = (1 << 32) / 200;
 const MISS_BUSY: u64 = (1 << 32) / 5;
 /// Close a partial group after this pause, us
 const FEC_FLUSH: u32 = 4000;
-/// A group should not span more than this at the current rate, us
+/// Time a group may span at least, us
 const FEC_SPAN: u32 = 2000;
 const FEC_K: usize = 32;
-/// Do not bother with parity below this loss rate, 1/2^16
+/// Single packets are protected from this loss rate on, 1/2^16
 const FEC_LOSS: u32 = 65536 / 500;
 /// Send retransmissions twice above this loss rate, 1/2^16
 const DUP_LOSS: u32 = 65536 / 100;
@@ -55,6 +56,7 @@ pub struct Slot {
 unsafe impl Zero for Slot {}
 unsafe impl Zero for Rec {}
 unsafe impl Zero for Fq {}
+unsafe impl Zero for [Encoder<Skb>; LANES] {}
 
 pub struct Rings {
     slot: Ring<Slot>,
@@ -75,6 +77,18 @@ struct Batch {
     size: usize,
     bytes: usize,
     meta: IpMeta,
+}
+
+/// The FEC groups being filled: one, or several that take turns.
+struct Block {
+    lane: KBox<[Encoder<Skb>; LANES]>,
+    /// Number of groups in use, their size
+    d: usize,
+    k: usize,
+    base: u32,
+    n: usize,
+    /// When the last packet was added
+    at: u32,
 }
 
 pub struct Tx {
@@ -106,8 +120,7 @@ pub struct Tx {
     parq: Queue,
     fq: KBox<Fq>,
     batch: Batch,
-    enc: Encoder<Skb>,
-    t_grp: u32,
+    blk: Block,
     chain: Ring<u32>,
     pub snd_nxt: u32,
     ipid: u16,
@@ -118,6 +131,9 @@ pub struct Tx {
     growing: bool,
     mem: Mem,
     pub acks_in: u64,
+    /// Time of the last credible acknowledgement, and how many were not since
+    t_ack: u32,
+    doubts: u32,
     pub st: TxStats,
 }
 
@@ -174,8 +190,7 @@ impl Tx {
             parq: Queue::new(),
             fq: KBox::zeroed()?,
             batch: Batch { q: Queue::new(), size: 0, bytes: 0, meta: IpMeta::DEFAULT },
-            enc: Encoder::new(),
-            t_grp: 0,
+            blk: Block { lane: KBox::zeroed()?, d: 1, k: 0, base: 0, n: 0, at: 0 },
             chain: Ring::new(CHAINS, false)?,
             snd_nxt: 0,
             ipid: sys::random() as u16,
@@ -186,6 +201,8 @@ impl Tx {
             growing: false,
             mem: Mem::default(),
             acks_in: 0,
+            t_ack: 0,
+            doubts: 0,
             st: TxStats::default(),
         })
     }
@@ -198,7 +215,8 @@ impl Tx {
             self.una = self.una.wrapping_add(1);
         }
         self.parq.clear();
-        self.enc.reset();
+        self.blk.lane.iter_mut().for_each(Encoder::reset);
+        self.blk.n = 0;
         for i in 0..CHAINS {
             *self.chain.at_mut(i) = 0;
         }
@@ -443,76 +461,124 @@ impl Tx {
 
     /* ---- FEC ---------------------------------------------------------------------------------- */
 
-    /// How many parity packets protect `k` data packets at the current loss rate?
-    fn redundancy(&self, k: usize) -> usize {
-        let p = self.cc.link_loss;
-        match param!(fec) {
-            0 => 0,
-            1 if p < FEC_LOSS => 0,
+    /// Packets on the path at the current rate
+    fn flight(&self) -> u32 {
+        let w = match self.cc.mode {
+            Mode::Open => self.cc.cwnd / 4,
+            Mode::Compete => self.cc.cwnd,
+            _ => self.cc.cwnd / 2,
+        };
+        (w / 1514).max(1)
+    }
+
+    /// How many parity packets protect `k` data packets that are `d` apart?
+    fn redundancy(&self, k: usize, d: usize) -> usize {
+        let mode = param!(fec);
+        if mode != 1 {
+            return mode as usize;
+        }
+        let (n, seen, easy) = (self.flight(), self.cc.link_loss, self.limited != 0 || self.cc.mode == Mode::Open);
+        /* what a young connection cannot know yet */
+        let hidden = 32768 / self.tn.saturating_add(1000);
+        let p = match seen {
+            0..FEC_LOSS if k < FEC_K / 2 => return 0,
+            0..FEC_LOSS => seen.max(hidden),
             /* the estimate of a sparse flow is coarse: allow for some more */
-            1 if self.limited != 0 => gf::parity_for(k, p + p / 4 + 65536 / 200, MISS_IDLE, self.cc.spread),
-            1 => {
-                /* a miss anywhere in the window makes everybody wait */
-                let groups = (self.cc.cwnd / 3000 / k as u32).clamp(1, 64) as u64;
-                gf::parity_for(k, p, MISS_BUSY / groups, self.cc.spread)
-            }
-            n => n as usize,
+            _ if easy => seen + seen / 4 + 65536 / 200,
+            _ => seen,
+        };
+        /* losses to expect per round trip, 1/65536 */
+        if (n as u64 * p as u64) < if easy { 65536 / 50 } else { 65536 / 2 } {
+            return 0;
+        }
+        /* a group that ends early belongs to a flow that pauses */
+        let groups = if k < FEC_K { 1 } else { (n / k as u32).clamp(1, 64) as u64 };
+        let target = if easy { MISS_IDLE } else { MISS_BUSY } / groups;
+        let m = gf::parity_for(k, p, target, (self.cc.spread / d as u32).max(16));
+        /* there are limits to what it may cost, a burst of losses takes all rows anyway */
+        let most = 2 + (k as u32 * (4 * p + 65536 / 16)).div_ceil(65536) as usize;
+        if m > MMAX && most > MMAX {
+            m
+        } else {
+            m.min(most)
         }
     }
 
-    fn open_group(&mut self, f: &Flow, len: usize) -> bool {
-        /* packets in FEC_SPAN */
-        let span = (self.cc.rate / 1_000_000 * FEC_SPAN as u64 / 1500) as usize;
-        let mut k = span.clamp(FEC_K, wire::KMAX);
-        let mut m = self.redundancy(k);
+    /// Choose the shape of the next groups.
+    fn open_block(&mut self) -> bool {
+        let rtt = self.cc.srtt.max(1000);
+        let span = (self.flight() as u64 * FEC_SPAN.max(rtt / 8) as u64 / rtt as u64) as usize;
+        let mut d = 1;
+        while d < LANES && d * 24 < self.cc.spread as usize && span >= 2 * d * FEC_K {
+            d *= 2;
+        }
+        let mut k = (span / d).clamp(FEC_K, wire::KMAX);
+        let mut m = self.redundancy(k, d);
         if m == 0 {
             return false;
         }
-        while m > wire::MMAX && k > 4 {
+        while m > MMAX && k > 4 {
             k -= k / 4; /* smaller groups can take a higher share of losses */
-            m = self.redundancy(k);
+            m = self.redundancy(k, d);
         }
-        let (room, cap) = (f.headroom() + SHIM as u32, len.max(1500) as u32);
-        let alloc = || {
-            let mut s = Skb::alloc(room, cap)?;
-            s.data_mut()[..len].fill(0);
-            Some(s)
-        };
-        self.enc.begin(self.dn, k, m.min(wire::MMAX), alloc)
+        (self.blk.d, self.blk.k, self.blk.base, self.blk.n) = (d, k, self.dn, 0);
+        true
     }
 
-    /// Returns the position in the group or NOGRP. `self.dn` is the packet's number.
-    fn protect(&mut self, f: &Flow, c: Coded, p: &[u8]) -> u8 {
-        if p.len() > wire::MAX_LEN {
-            return wire::NOGRP;
+    /// Add packet number `self.dn` to a group. Returns its position and the
+    /// flags that describe the group, or NOGRP.
+    fn protect(&mut self, f: &Flow, c: Coded, p: &[u8]) -> (u8, u8) {
+        const NONE: (u8, u8) = (wire::NOGRP, 0);
+        let len = p.len();
+        if self.blk.n != 0 && !self.blk.lane[(self.blk.n % self.blk.d) % LANES].accepts(len) {
+            self.close_block();
         }
-        if !self.enc.is_empty() && !self.enc.fits(p.len()) {
-            self.close_group();
+        if len > wire::MAX_LEN || (self.blk.n == 0 && !self.open_block()) {
+            return NONE;
         }
-        if self.enc.is_empty() && !self.open_group(f, p.len()) {
-            return wire::NOGRP;
-        }
-        self.t_grp = self.us;
-        if self.enc.rows() == 1 {
-            return self.enc.add(c, p, &Simd::NONE);
-        }
-        with_simd(|simd| self.enc.add(c, p, simd))
-    }
-
-    /// Queue the parity of the current group.
-    fn close_group(&mut self) {
-        let n = self.enc.len();
-        let m = if self.enc.full() { wire::MMAX } else { self.redundancy(n) };
-        let q = &mut self.parq;
-        self.enc.finish(m, |row, base, size, hdr, len, mut s| {
-            s.trim(len);
-            let h = Shim { kind: Kind::Parity(row), a: (size - 1) as u8, tn: 0, dn: base, c: hdr };
-            if let Some(p) = s.push::<SHIM>() {
-                h.write(p);
-                s.cb().data = false;
-                q.push(s);
+        let (d, pos, lane) = (self.blk.d, self.blk.n / self.blk.d, (self.blk.n % self.blk.d) % LANES);
+        if self.blk.lane[lane].is_empty() {
+            let m = self.redundancy(self.blk.k, d).min(MMAX);
+            let (room, cap) = (f.headroom() + SHIM as u32, len.max(1500) as u32);
+            if m == 0 || !self.blk.lane[lane].begin(m, || Skb::alloc(room, cap)) {
+                self.close_block();
+                return NONE;
             }
-        });
+        }
+        let e = &mut self.blk.lane[lane];
+        if e.rows() == 1 {
+            e.add(c, p, &Simd::NONE);
+        } else {
+            with_simd(|simd| e.add(c, p, simd));
+        }
+        self.blk.n += 1;
+        self.blk.at = self.us;
+        (pos as u8, (d.trailing_zeros() as u8) << 4)
+    }
+
+    /// Queue the parity of the current groups, in an order that spreads the
+    /// rows of each.
+    fn close_block(&mut self) {
+        let (n, d) = (self.blk.n, self.blk.d);
+        let full = n >= d * self.blk.k;
+        let most = if full { MMAX } else { self.redundancy(n.div_ceil(d).max(1), d) };
+        for row in 0..MMAX.min(most) {
+            for lane in 0..d.min(LANES) {
+                let e = &mut self.blk.lane[lane];
+                let (size, len) = (e.len(), e.size());
+                let Some((hdr, mut s)) = e.row(row) else { continue };
+                s.trim(len);
+                let dn = self.blk.base.wrapping_add(lane as u32);
+                let h = Shim { kind: Kind::Parity(row as u8), a: (size - 1) as u8, tn: 0, dn, c: hdr };
+                if let Some(p) = s.push::<SHIM>() {
+                    h.write(p);
+                    s.cb().data = false;
+                    self.parq.push(s);
+                }
+            }
+        }
+        self.blk.lane.iter_mut().for_each(Encoder::reset);
+        self.blk.n = 0;
     }
 
     /* ---- emission -------------------------------------------------------------------------------- */
@@ -561,10 +627,10 @@ impl Tx {
         }
         let prev = self.link(&s, mtype, dn);
         let c = Coded { mtype, len: s.len() as u16, prev };
-        let pos = self.protect(f, c, s.data());
+        let (pos, flags) = self.protect(f, c, s.data());
         self.dn = dn.wrapping_add(1);
         let tn = self.account(f, s.len() + SHIM);
-        let h = Shim { kind: Kind::Data(mtype), a: pos, tn, dn, c: self.ext(0, prev) };
+        let h = Shim { kind: Kind::Data(mtype), a: pos, tn, dn, c: self.ext(flags, prev) };
         let Some(p) = s.push::<SHIM>() else { return };
         h.write(p);
         let slot = self.r.slot.at_mut(dn);
@@ -573,8 +639,8 @@ impl Tx {
         (cb.dn, cb.data) = (dn, true);
         self.st.data += 1;
         self.emit(f, s, Some(&meta), out);
-        if !self.enc.is_empty() && self.enc.full() {
-            self.close_group();
+        if self.blk.n != 0 && self.blk.n >= self.blk.d * self.blk.k {
+            self.close_block();
         }
     }
 
@@ -683,8 +749,8 @@ impl Tx {
             self.cc.on_timeout(self.sent);
             self.t_stuck = us;
         }
-        if !self.enc.is_empty() && us.wrapping_sub(self.t_grp) >= FEC_FLUSH {
-            self.close_group(); /* the sender pauses */
+        if self.blk.n != 0 && us.wrapping_sub(self.blk.at) >= FEC_FLUSH {
+            self.close_block(); /* the sender pauses */
         }
         let routed = self.route(f);
         let target = self.queue_target();
@@ -715,8 +781,8 @@ impl Tx {
                 at = now + (patience - quiet) as u64 * 1000;
             }
         }
-        if !self.enc.is_empty() {
-            let idle = us.wrapping_sub(self.t_grp).min(FEC_FLUSH);
+        if self.blk.n != 0 {
+            let idle = us.wrapping_sub(self.blk.at).min(FEC_FLUSH);
             at = at.min(now + (FEC_FLUSH - idle) as u64 * 1000);
         }
         if self.una != self.dn && param!(arq) != 0 && self.probes < 10 {
@@ -777,11 +843,33 @@ impl Tx {
 
     /* ---- acknowledgements ------------------------------------------------------------------- */
 
+    /// Does an acknowledgement continue what we have heard before? Numbers that
+    /// make no sense would mislead us for long, so they need a few witnesses.
+    fn credible(&mut self, a: &AckInfo) -> bool {
+        let c = &self.cc;
+        let time = a.rx_us.wrapping_sub(c.dtime).wrapping_sub(self.us.wrapping_sub(self.t_ack)) as i32;
+        let bytes = a.bytes.wrapping_sub(c.delivered) as i32;
+        let sent = self.sent.wrapping_sub(c.sent_acked);
+        let sane = a.dn_next.wrapping_sub(self.una.wrapping_sub(1 << 20)) <= self.dn.wrapping_sub(self.una) + (1 << 20)
+            && !before(a.tn_max, a.fin_tn)
+            && before(a.tn_max, self.tn)
+            && (c.tn_acked == 0 || (time.unsigned_abs() < 2_000_000 && bytes > -(1 << 20) && bytes < (sent.max(1 << 20) as i32).saturating_mul(4)));
+        self.doubts = if sane { 0 } else { self.doubts + 1 };
+        if !sane && self.doubts < 4 {
+            return false;
+        }
+        self.t_ack = self.us;
+        true
+    }
+
     pub fn ack(&mut self, f: &Flow, p: &[u8], out: &mut Queue) {
         let Some((a, ranges)) = AckInfo::read(p) else { return };
         let now = self.us;
         self.acks_in += 1;
         let cap = self.r.rec.cap();
+        if !self.credible(&a) {
+            return;
+        }
         let known = self.tn.wrapping_sub(a.tn_max).wrapping_sub(1) < cap && a.tn_max != 0;
         if known && !before(a.tn_max, self.cc.tn_acked) {
             self.unacked = false;
@@ -802,6 +890,7 @@ impl Tx {
                 rx_us: a.rx_us,
                 rec,
                 inflight: self.sent.wrapping_sub(rec.sent),
+                next_tn: self.tn,
                 fin_tn: a.fin_tn,
                 fin_pkts: a.fin_pkts,
                 fin: fin.then(|| *self.r.rec.at(a.fin_tn)),
