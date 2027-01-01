@@ -187,6 +187,8 @@ struct Cubic {
     w_max: u32,
     k_ms: u32,
     epoch: u32,
+    /// Time of the last reduction
+    cut_at: u32,
     /// Additive part for short round trips, 1/1024 packets
     w_est: u64,
     /// A newcomer doubles until the first loss, like any TCP
@@ -195,7 +197,7 @@ struct Cubic {
 
 impl Cubic {
     fn start(w: u32, now: u32) -> Cubic {
-        Cubic { w, w_max: w, k_ms: 0, epoch: now, w_est: (w as u64) << 10, slow_start: false }
+        Cubic { w, w_max: w, k_ms: 0, epoch: now, cut_at: now, w_est: (w as u64) << 10, slow_start: false }
     }
 
     fn back_off(&mut self, now: u32) {
@@ -207,6 +209,7 @@ impl Cubic {
         /* K = cbrt(W_max * 0.3 / 0.4) s */
         self.k_ms = icbrt(self.w_max.saturating_sub(self.w) as u64 * 2_500_000_000);
         self.epoch = now;
+        self.cut_at = now;
     }
 
     fn grow(&mut self, acked: u32, idle_path: bool, now: u32) {
@@ -223,7 +226,8 @@ impl Cubic {
             self.epoch = now.wrapping_sub(self.k_ms.saturating_mul(1000));
             return;
         }
-        let t = (now.wrapping_sub(self.epoch) / 1000) as i64 - self.k_ms as i64;
+        let t = ((now.wrapping_sub(self.epoch) as i32).max(0) / 1000) as i64 - self.k_ms as i64;
+        let t = t.clamp(-100_000, 100_000);
         /* 0.4 * t^3, t in s */
         let target = self.w_max as i64 + t * t * t / 2_500_000_000;
         self.w_est += ((acked as u64) << 10) * 9 / 17 / self.w.max(1) as u64;
@@ -324,15 +328,18 @@ pub struct Cc {
     /// Nothing but OPEN so far
     fresh: bool,
     /// Lowest loss of the last windows while competing
-    c_low: u32,
     /// Time of the last acknowledgement in COMPETE
     c_at: u32,
-    c_n: u32,
     /// Short interval in OPEN: start, lowest delay, samples, receiver state
     o_at: u32,
     o_low: u32,
     o_n: u32,
     o_busy: u32,
+    /// Windows in a row with terrible loss, is that under investigation, and
+    /// was it found to be the link's
+    o_bad: u32,
+    o_back: bool,
+    o_known: bool,
     o_bytes: u32,
     o_rx: u32,
 }
@@ -427,15 +434,16 @@ impl Cc {
             spread: 16,
             s_ref: 0,
             w: LossWin { phase: Mode::Open, tn: 0, pkts: 0, bytes: 0, rx: 0, tx: 0, sent: 0, at: 0, q_sum: 0, q_n: 0 },
-            cubic: Cubic { w: 0, w_max: 0, k_ms: 0, epoch: 0, w_est: 0, slow_start: false },
+            cubic: Cubic { w: 0, w_max: 0, k_ms: 0, epoch: 0, cut_at: 0, w_est: 0, slow_start: false },
             fresh: false,
-            c_low: 0,
             c_at: 0,
-            c_n: 0,
             o_at: 0,
             o_low: 0,
             o_n: 0,
             o_busy: 0,
+            o_bad: 0,
+            o_back: false,
+            o_known: false,
             o_bytes: 0,
             o_rx: 0,
         }
@@ -590,6 +598,7 @@ impl Cc {
         if p < self.link_loss + ONE / 100 {
             self.cap_no = 0;
             self.cap_ok = true;
+            self.o_back = false;
             return;
         }
         /* loss to expect now if that limit exists */
@@ -604,7 +613,13 @@ impl Cc {
                 self.capped = false;
                 self.cap_no = 0;
                 self.gain_up = 512;
-                self.enter(Mode::Up, now);
+                let back = core::mem::take(&mut self.o_back);
+                if back {
+                    /* it is the link: go on looking for the bottleneck */
+                    self.o_known = true;
+                    self.s_ref = 0;
+                }
+                self.enter(if back { Mode::Open } else { Mode::Up }, now);
                 return;
             }
         } else {
@@ -626,8 +641,6 @@ impl Cc {
         }
         self.test_iv = (self.test_iv * 2).clamp(3_000_000, 30_000_000);
         self.test_at = now.wrapping_add(self.test_iv);
-        self.c_low = ONE;
-        self.c_n = 0;
         self.c_at = now;
         self.quiet = 0;
         self.enter(Mode::Compete, now);
@@ -694,6 +707,16 @@ impl Cc {
                     self.cap(rate, sent, p, now);
                     return;
                 }
+                let base = if self.o_known { self.link_loss } else { 0 };
+                let bad = !fin.limited && excess(p, base, ONE / 10, n, self.burst);
+                self.o_bad = if bad { self.o_bad + 1 } else { 0 };
+                if self.o_bad >= 2 {
+                    /* a terrible link, or a small one that we flood: find out */
+                    self.o_bad = 0;
+                    self.o_back = true;
+                    self.cap(rate, sent, p, now);
+                    return;
+                }
                 let up = if self.s_ref != 0 { 4 } else { 1 };
                 ewma(&mut self.link_loss, p, up, 16);
                 self.s_ref = sent.max(1);
@@ -703,17 +726,24 @@ impl Cc {
                 if self.mode != Mode::Compete {
                     return;
                 }
+                /* More sent than the path has ever delivered: what is lost
+                 * then is our doing, whether or not we get to see a queue. To
+                 * take it for the link's own and make up for it by sending
+                 * even more would be the way into collapse. */
+                let bw = self.bw().max(self.r_bw).max(rate);
+                let over = sent > bw + bw / 16;
+                let more = surprising(lost, n, self.link_loss, if over { 2 } else { 0 }, self.burst);
                 /* one reaction per round trip and only to what was sent after the last one */
-                if queued && surprising(lost, n, self.link_loss, 0, self.burst) && !before(w.tx, self.cubic.epoch) {
+                if (queued || over) && more && !before(w.tx, self.cubic.cut_at) {
                     self.cubic.back_off(now);
                 }
-                self.quiet = if queued { 0 } else { self.quiet + 1 };
-                self.c_low = self.c_low.min(p);
-                self.c_n += n;
-                if self.c_n >= 2 * LOSS_MEM {
-                    avg_loss(&mut self.link_loss, self.c_low, LOSS_MEM / 2, LOSS_MEM);
-                    self.c_low = ONE;
-                    self.c_n = 0;
+                self.quiet = if queued || (over && more) { 0 } else { self.quiet + 1 };
+                if over || queued {
+                    if p < self.link_loss {
+                        avg_loss(&mut self.link_loss, p, n, LOSS_MEM);
+                    }
+                } else {
+                    avg_loss(&mut self.link_loss, p, n, 2 * LOSS_MEM);
                 }
             }
             Mode::Up | Mode::Cruise if self.capped => {
@@ -1030,6 +1060,9 @@ impl Cc {
                 /* inner senders at most double per round trip; leave room for that and for bursts */
                 let w = scale(self.r_bw.max(self.r_bw_prev), self.srtt.max(self.rtt()), 1000);
                 self.cwnd = self.cwnd.max(w.saturating_mul(4)).clamp(CWND_MIN, u32::MAX / 4);
+                /* Not paced, though that would be kinder to small buffers: TCP
+                 * inside (HyStart) takes the delay for congestion and leaves
+                 * slow start at a fraction of the capacity. */
                 self.rate = 0;
                 return;
             }
@@ -1038,12 +1071,17 @@ impl Cc {
                     self.cubic.grow(acked / PKT, self.quiet > 12, a.now);
                 } else {
                     /* a window that is not used must not grow, now or later */
-                    self.cubic.epoch = self.cubic.epoch.wrapping_add(a.now.wrapping_sub(self.c_at));
+                    let e = self.cubic.epoch.wrapping_add(a.now.wrapping_sub(self.c_at));
+                    self.cubic.epoch = if before(a.now, e) { a.now } else { e };
                 }
                 self.c_at = a.now;
                 self.cwnd = scale(self.cubic.w.saturating_mul(PKT), ONE, keep).min(u32::MAX / 4);
                 let rtt = self.srtt.max(self.rtt()) as u64;
-                self.rate = self.cwnd as u64 * 1_250_000 / rtt;
+                let rate = self.cwnd as u64 * 1_250_000 / rtt;
+                /* room to grow, but in proportion to what gets through */
+                let bw = self.bw().max(self.r_bw) as u64 * 1000;
+                let most = bw * if self.cubic.slow_start { 2 } else { 1 } * 5 / 4 * ONE as u64 / keep as u64;
+                self.rate = rate.min(most.max(1_250 * CWND_MIN as u64 * 1000 / rtt));
                 return;
             }
             Mode::Drain => 128,

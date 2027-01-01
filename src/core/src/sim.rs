@@ -482,6 +482,22 @@ fn shares() {
     }
 }
 
+/// Whatever the path and the mode: what we lose beyond the link's own loss stays
+/// small. Anything else would be a congestion collapse of our own making.
+#[test]
+fn never_collapses() {
+    for (g, rtt, bdp) in [(10.0, 20.0, 0.1), (10.0, 20.0, 0.02), (1.0, 20.0, 0.1), (0.1, 50.0, 0.1), (1.0, 50.0, 1.0)] {
+        for loss in [0.0, 0.01, 0.1] {
+            for kind in [Kind::Weir, Kind::WeirC] {
+                let p = Path { loss, buf_ms: rtt * bdp, ..Path::new(g, rtt) };
+                let r = run(&p, &[(kind, 0.0)], if g > 1.0 { 3.0 } else { 6.0 }, 11);
+                let extra = r.loss(0) - loss;
+                assert!(extra < 0.08, "{g}G, {rtt} ms, buffer {bdp} bdp, loss {loss}, locked {}: {extra:.3} extra", kind == Kind::WeirC);
+            }
+        }
+    }
+}
+
 /// An application below capacity must never be held back, and get more at once
 /// when it asks for more. Capacity changes are followed both ways.
 #[test]
@@ -591,12 +607,14 @@ fn timeline() {
         "q25" => (Path { buf_ms: 5.0, ..g(10.0, 20.0) }, vec![(Kind::Cubic, 0.0), (Kind::Weir, 1.0)], 15.0),
         "dc" => (g(10.0, 0.5), vec![(Kind::Weir, 0.0)], 1.0),
         "new1" => (g(0.1, 50.0), vec![(Kind::Cubic, 0.0), (Kind::Weir, 1.0)], 40.0),
+        "col1" => (Path { buf_ms: 5.0, loss: 0.1, ..g(0.1, 50.0) }, vec![(Kind::Weir, 0.0)], 6.0),
+        "comps" => (Path { buf_ms: 2.0, ..g(10.0, 20.0) }, vec![(Kind::WeirC, 0.0)], 3.0),
         "comp" => (g(0.1, 50.0), vec![(Kind::WeirC, 0.0)], 8.0),
         "pol10" => (Path { police: Some((2e9, 256e3)), ..g(10.0, 20.0) }, vec![(Kind::Weir, 0.0)], 8.0),
         "policer" => (Path { police: Some((2e7, 256e3)), ..g(0.1, 50.0) }, vec![(Kind::Weir, 0.0)], 8.0),
         _ => (Path { buf_ms: 5.0, ..g(0.1, 50.0) }, vec![(Kind::Weir, 0.0)], 4.0),
     };
-    let r = run(&p, &flows, secs, 1);
+    let r = run(&p, &flows, secs, 11);
     for (f, m) in r.modes.iter().enumerate() {
         for (i, (t, m, bw, cwnd, ll)) in m.iter().enumerate() {
             if i < 90 {
