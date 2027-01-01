@@ -2,13 +2,18 @@
 # SPDX-License-Identifier: GPL-2.0
 # wg_tcp 一键安装：装依赖、编译、注册 DKMS、写配置、加载、设为开机自动加载。
 #
-#   bash install.sh [选项]
-#   bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh) [选项]
+#   海外: bash <(curl -fsSL https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh) [选项]
+#   国内: bash <(curl -fsSL https://gh-proxy.com/https://raw.githubusercontent.com/Neet-NXO/WG-TCP-Module/main/install.sh) --cn [选项]
 #
 # 重复运行即为升级或修改配置。卸载用 uninstall.sh。
+{	# 整段读完才执行：下载不完整时什么都不做
 set -euo pipefail
 
-REPO=https://github.com/Neet-NXO/WG-TCP-Module
+# 安装包含源码和已编成汇编的 Rust 部分，不需要 Rust 编译器。由 make dist 生成并填入校验值，
+# 所以从哪里下载都一样：内容不对就不会用。
+VER=0.2.0
+SHA256=a60347878ddf26b33b2156375ddbfe5ca2e56cadbfc68d011468245a4cb433a4
+P=Neet-NXO/WG-TCP-Module
 CONF=/etc/modprobe.d/wg_tcp.conf
 LOADCONF=/etc/modules-load.d/wg_tcp.conf
 
@@ -22,7 +27,7 @@ usage() {
   --no-load             只安装，不立即加载（重启后生效）
   --no-autoload         不设置开机自动加载
   --kernel 版本         为指定内核安装，默认为正在运行的 $(uname -r)
-  --ref 分支或标签      在线安装时使用的版本，默认 main
+  --cn                  国内网络：从加速站下载安装包，不连 GitHub
   -h, --help            显示本说明
 EOF
 }
@@ -31,7 +36,7 @@ say() { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m注意:\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[1;31m错误:\033[0m %s\n' "$*" >&2; exit 1; }
 
-KVER=$(uname -r) LOAD=1 AUTOLOAD=1 REF=main
+KVER=$(uname -r) LOAD=1 AUTOLOAD=1 CN=
 OPTS=()
 need() { [ $# -ge 2 ] && [ -n "$2" ] || die "$1 需要一个值"; }
 while [ $# -gt 0 ]; do
@@ -48,7 +53,7 @@ while [ $# -gt 0 ]; do
 	--no-load) LOAD= ;;
 	--no-autoload) AUTOLOAD= ;;
 	--kernel) need "$@"; KVER=$2; shift ;;
-	--ref) need "$@"; REF=$2; shift ;;
+	--cn) CN=1 ;;
 	-h | --help) usage; exit ;;
 	*) usage >&2; die "不认识的选项: $1" ;;
 	esac
@@ -80,7 +85,7 @@ say "安装编译依赖"
 if command -v apt-get >/dev/null; then
 	export DEBIAN_FRONTEND=noninteractive
 	apt-get update -q >/dev/null || warn "apt-get update 有错误，继续尝试"
-	apt-get install -y -q build-essential dkms kmod python3 curl ca-certificates tar >/dev/null
+	apt-get install -y -q build-essential dkms kmod curl ca-certificates tar >/dev/null
 	have_headers || apt-get install -y -q "linux-headers-$KVER" >/dev/null || true
 	# 内核自动升级时头文件也要跟着升级，DKMS 才能重编
 	for p in $(dpkg-query -W -f '${Package} ${db:Status-Status}\n' 'linux-image-*' 2>/dev/null |
@@ -88,49 +93,63 @@ if command -v apt-get >/dev/null; then
 		apt-get install -y -q "$p" >/dev/null 2>&1 || warn "没有装上 $p，内核升级后需要手动安装新内核的头文件"
 	done
 elif command -v dnf >/dev/null; then
-	dnf install -y -q gcc make dkms kmod python3 curl tar elfutils-libelf-devel ||
+	dnf install -y -q gcc make dkms kmod curl tar elfutils-libelf-devel ||
 		die "依赖安装失败。RHEL 系需要先启用 EPEL: dnf install epel-release"
 	have_headers || dnf install -y -q "kernel-devel-$KVER" || true
 elif command -v pacman >/dev/null; then
-	pacman -S --needed --noconfirm base-devel dkms kmod python curl tar >/dev/null
+	pacman -S --needed --noconfirm base-devel dkms kmod curl tar >/dev/null
 else
-	warn "不认识的发行版，请自行装好 gcc make dkms python3 curl 和内核头文件"
+	warn "不认识的发行版，请自行装好 gcc make dkms curl 和内核头文件"
 fi
 have_headers || die "没有找到内核 $KVER 的头文件（/lib/modules/$KVER/build）。
     多半是内核升级后还没有重启，先重启再运行；否则请手动安装对应的 linux-headers / kernel-devel 包"
-for c in make dkms python3 curl; do command -v $c >/dev/null || die "缺少 $c"; done
+for c in make dkms curl; do command -v $c >/dev/null || die "缺少 $c"; done
 
-# ---- 源码 --------------------------------------------------------------------------
+# ---- 取得源码 ------------------------------------------------------------------------
+
+good() { [ "$(sha256sum <"$1" | cut -d' ' -f1)" = "$SHA256" ]; }
+
+download() {	# 存到 $1
+	local f=dist/wg-tcp-$VER-${SHA256:0:8}.tar.gz u
+	local raw=https://raw.githubusercontent.com/$P/main/$f
+	local urls=("$raw")
+	[ -z "$CN" ] || urls=("https://gh-proxy.com/$raw" "https://ghproxy.net/$raw"
+		"https://cdn.jsdmirror.com/gh/$P@main/$f" "https://fastly.jsdelivr.net/gh/$P@main/$f")
+	for u in "${urls[@]}"; do
+		say "下载 wg_tcp $VER: $(cut -d/ -f3 <<<"$u")"
+		curl -fsSL --connect-timeout 10 --max-time 120 "$u" -o "$1" 2>/dev/null || { warn "下载失败: $u"; continue; }
+		good "$1" && return
+		warn "内容与校验值不符，已丢弃: $u"
+	done
+	return 1
+}
+
+rust_ok() {
+	local v
+	v=$("${RUSTC:-rustc}" --version 2>/dev/null | sed -n 's/^rustc 1\.\([0-9]*\).*/\1/p') && [ "${v:-0}" -ge 88 ] &&
+		[ -d "$("${RUSTC:-rustc}" --print target-libdir --target $TARGET 2>/dev/null)" ]
+}
 
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || echo /nonexistent)
-if [ ! -f "$SRC/src/shim.c" ]; then
-	say "下载源码（$REF）"
-	mkdir "$TMP/src"
-	curl -fsSL "$REPO/archive/$REF.tar.gz" | tar xz -C "$TMP/src" --strip-components=1 || die "下载失败: $REPO"
-	SRC=$TMP/src
+if [ -f "$SRC/src/shim.c" ] && rust_ok; then
+	say "使用本地源码: $SRC"
+else
+	if [ -f "$SRC/dist/wg-tcp-$VER-${SHA256:0:8}.tar.gz" ]; then	# 克隆下来的仓库里就有
+		cp "$SRC/dist/wg-tcp-$VER-${SHA256:0:8}.tar.gz" "$TMP/a.tar.gz"
+		good "$TMP/a.tar.gz" || die "安装包已损坏，请重新下载"
+		say "没有 Rust 编译器，使用仓库自带的安装包（不含对源码的本地修改）"
+	elif [ -n "$CN" ]; then
+		download "$TMP/a.tar.gz" || die "加速站都连不上。可以在别的机器上下载整个仓库，传过来后运行其中的 install.sh"
+	else
+		download "$TMP/a.tar.gz" || die "从 GitHub 下载失败。国内网络请加 --cn"
+	fi
+	tar xzf "$TMP/a.tar.gz" -C "$TMP"
+	SRC=$TMP/wg-tcp
+	cp "$SRC/prebuilt/core-$(uname -m).S" "$SRC/src/core.S"
 fi
 cd "$SRC"
 VER=$(sed -n 's/^#define WGT_VERSION[[:space:]]*"\(.*\)"/\1/p' src/shim.h)
 [ -n "$VER" ] || die "源码不完整: $SRC"
-
-# ---- 编译器 --------------------------------------------------------------------------
-
-# 只在编译这一次用到：没有合适的 rustc 就临时装一个，用完即删
-usable() {
-	local v
-	v=$("$1" --version 2>/dev/null | sed -n 's/^rustc 1\.\([0-9]*\).*/\1/p') && [ -n "$v" ] && [ "$v" -ge 88 ] &&
-		[ -d "$("$1" --print target-libdir --target $TARGET 2>/dev/null)" ]
-}
-export RUSTC=${RUSTC:-rustc}
-if ! usable "$RUSTC"; then
-	say "下载临时的 Rust 编译器（约 1 GB 磁盘，装完自动删除）"
-	export RUSTUP_HOME=$TMP/rustup CARGO_HOME=$TMP/cargo
-	curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs -o "$TMP/rustup.sh" || die "无法访问 rustup.rs"
-	sh "$TMP/rustup.sh" -y -q --no-modify-path --profile minimal --default-toolchain stable -t $TARGET \
-		>"$TMP/rustup.log" 2>&1 || { tail -5 "$TMP/rustup.log" >&2; die "Rust 安装失败"; }
-	RUSTC=$("$CARGO_HOME/bin/rustup" which rustc)
-	usable "$RUSTC" || die "下载的 Rust 编译器不可用"
-fi
 
 # ---- 编译安装 ---------------------------------------------------------------------------
 
@@ -192,5 +211,7 @@ cat <<EOF
   - 另一端也要安装同一版本；先装服务端，再装客户端
   - 云安全组和上游防火墙要放行 WireGuard 端口的 TCP；本机防火墙不用改
   - 查看状态: cat /proc/net/wg_tcp    （established 表示已经在走 TCP）
-  - 卸载: bash uninstall.sh，两端都要卸载
+  - 卸载: bash /usr/src/wg-tcp-$VER/uninstall.sh，两端都要卸载
 EOF
+exit
+}

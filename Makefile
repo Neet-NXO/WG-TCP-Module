@@ -5,7 +5,7 @@ KDIR ?= /lib/modules/$(KVER)/build
 DESTDIR ?=
 DKMSDIR := $(DESTDIR)/usr/src/wg-tcp-$(VERSION)
 
-.PHONY: all module core install uninstall dkms-install dkms-uninstall autoload test check bench clean
+.PHONY: all module core dist install uninstall dkms-install dkms-uninstall autoload test check bench clean
 
 all: module
 
@@ -19,6 +19,10 @@ core:
 install: module
 	$(MAKE) -C src KDIR=$(KDIR) modules_install
 
+# what install.sh downloads, see core/dist.sh; run it before releasing changes in src
+dist:
+	src/core/dist.sh
+
 # rebuilds the module automatically whenever the kernel is updated
 # (from core.S, which is installed last to be newer than its sources: no rustc needed then)
 dkms-install: core
@@ -27,6 +31,7 @@ dkms-install: core
 	install -m 644 src/core/Cargo.toml $(DKMSDIR)/src/core/
 	install -m 755 src/core/build.sh src/core/kasm.py $(DKMSDIR)/src/core/
 	install -m 644 src/*.c src/*.h src/Makefile src/Kbuild $(DKMSDIR)/src/
+	install -m 755 uninstall.sh $(DKMSDIR)/
 	install -m 644 src/core.S $(DKMSDIR)/src/
 	sed 's/@VERSION@/$(VERSION)/' dkms.conf.in > $(DKMSDIR)/dkms.conf
 	dkms add -m wg-tcp -v $(VERSION) || true
