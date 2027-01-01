@@ -36,7 +36,7 @@ pub const fn icbrt(mut v: u64) -> u32 {
     while s >= 0 {
         r <<= 1;
         let b = (3 * r * (r + 1) + 1) << s;
-        if (v >> s) >= 3 * r * (r + 1) + 1 {
+        if (v >> s) > 3 * r * (r + 1) {
             v -= b;
             r += 1;
         }

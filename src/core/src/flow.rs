@@ -196,7 +196,7 @@ pub fn sibling(rcu: &Rcu, net: Net, k: &Key) -> bool {
     chain(rcu, bucket(k)).any(|f| f.net == net && f.key.same_remote(k) && f.seen.load(Relaxed) != 0)
 }
 
-pub fn each<'a>(rcu: &'a Rcu, net: Net) -> impl Iterator<Item = &'a Flow> {
+pub fn each(rcu: &Rcu, net: Net) -> impl Iterator<Item = &Flow> {
     TABLE.iter().flat_map(|b| chain(rcu, b)).filter(move |f| f.net == net)
 }
 

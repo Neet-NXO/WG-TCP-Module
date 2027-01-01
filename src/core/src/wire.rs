@@ -59,7 +59,7 @@ impl Kind {
 
     pub const fn decode(b: u8) -> Option<Kind> {
         match b {
-            0xd1 | 0xd2 | 0xd3 | 0xd4 => Some(Kind::Data(b & 15)),
+            0xd1..=0xd4 => Some(Kind::Data(b & 15)),
             0xe0..=0xef => Some(Kind::Parity(b & 15)),
             0xa0 => Some(Kind::Ack),
             0xc0 => Some(Kind::Hello),
@@ -230,7 +230,7 @@ pub fn put_range(p: &mut [u8], dn: u32, len: u16) {
 }
 
 pub fn ranges(p: &[u8]) -> impl Iterator<Item = (u32, u16)> + '_ {
-    p.chunks_exact(RANGE).map(|r| (u32::from_be_bytes([r[0], r[1], r[2], r[3]]), u16::from_be_bytes([r[4], r[5]])))
+    p.as_chunks::<RANGE>().0.iter().map(|r| (u32::from_be_bytes([r[0], r[1], r[2], r[3]]), u16::from_be_bytes([r[4], r[5]])))
 }
 
 /// Exchanged once per connection, repeated until acknowledged.
@@ -355,7 +355,7 @@ impl Tcp {
         p[2..4].copy_from_slice(&k.rport);
         p[4..8].copy_from_slice(&self.seq.to_be_bytes());
         p[8..12].copy_from_slice(&self.ack.to_be_bytes());
-        p[12] = ((TCP_HLEN + self.optlen) / 4 << 4) as u8;
+        p[12] = (((TCP_HLEN + self.optlen) / 4) << 4) as u8;
         p[13] = self.flags;
         p[14..16].copy_from_slice(&win.to_be_bytes());
         let n = if k.v4() { 4 } else { 16 };

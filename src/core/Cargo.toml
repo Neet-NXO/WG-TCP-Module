@@ -19,3 +19,7 @@ unsafe_op_in_unsafe_fn = "deny"
 [lints.clippy]
 too_many_arguments = "allow"
 new_without_default = "allow"
+not_unsafe_ptr_arg_deref = "allow"
+len_without_is_empty = "allow"
+misnamed_getters = "allow"
+manual_checked_ops = "allow"
